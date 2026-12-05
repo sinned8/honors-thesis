@@ -4,7 +4,36 @@
 #include "io.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#define NGHOST_PARTICLES 4
 
+
+
+//similar to euler set up for sod
+void init_sod_particles_1d(ParticleStruct *P, ConservedStateVector UL, ConservedStateVector UR,
+    int particleCount, double x_min, double x_max)
+{
+    double dx = (x_max - x_min) / particleCount;
+    int totalSize = particleCount + 2 * NGHOST_PARTICLES;
+
+    for (int i = 0; i < totalSize; i++)
+    {
+        //including ghost particle positions
+        double xi = x_min +
+            (i - NGHOST_PARTICLES + 0.5) * dx;
+
+        P[i].pos = xi;
+        P[i].volume = dx;
+        if (xi < 0.5)
+        {
+            P[i].U = UL;
+        }
+        else
+        {
+            P[i].U = UR;
+        }
+    }
+}
 
 void initial_particle_system(ParticleStruct *U,int count,double x_min,double x_max)
 {
@@ -71,8 +100,244 @@ double compute_volume_RHS(ParticleStruct *P ,int i, double count)
             double Vj = P[j].volume;
             double dW = wendland_c4_deriv_1d(P[i].pos,P[j].pos,h);
 
-            dVdt += (ui - uj) * dW * Vi * Vj;
+            dVdt += (uj - ui) * dW * Vi * Vj;
         }
     }
     return dVdt;
 }
+
+PhysicalFluxVector lagrangian_flux(ConservedStateVector U, double w, double gamma)
+{
+    PhysicalFluxVector F = physical_flux(U,gamma);
+    PhysicalFluxVector H;
+
+    H.mass_flux = F.mass_flux - w * U.rho;
+    H.momentum_flux = F.momentum_flux - w * U.momentum;
+    H.energy_flux = F.energy_flux - w * U.energy;
+
+    return H;
+}
+
+PhysicalFluxVector lagrangian_rusanov_flux(ConservedStateVector UL, ConservedStateVector UR,
+    double gamma,double w)
+{
+    PhysicalFluxVector HUL = lagrangian_flux(UL,w,gamma);
+    PhysicalFluxVector HUR = lagrangian_flux(UR,w,gamma);
+    PhysicalFluxVector G_HAT;
+
+    double uL = UL.momentum / UL.rho;
+    double uR = UR.momentum / UR.rho;
+
+    //wavespeed relative to moving interface
+    double rel_wavespeed_L = fabs(uL - w) + speed_sound(UL,gamma);
+    double rel_wavespeed_R = fabs(uR - w) + speed_sound(UR,gamma);
+
+    double a_max = fmax(rel_wavespeed_L,rel_wavespeed_R);
+
+    G_HAT.momentum_flux = 0.5*(HUL.momentum_flux + HUR.momentum_flux)
+                        - 0.5 *(a_max * (UR.momentum - UL.momentum));
+    G_HAT.energy_flux = 0.5*(HUL.energy_flux + HUR.energy_flux)
+                        - 0.5 *(a_max * (UR.energy - UL.energy));
+    G_HAT.mass_flux = 0.5*(HUL.mass_flux + HUR.mass_flux)
+                        - 0.5 *(a_max * (UR.rho - UL.rho));
+
+
+    return G_HAT;
+}
+
+//helper guy
+void reconstruct_particle_states(ParticleStruct *P, int i, int j, int count,double gamma,
+    ConservedStateVector *UL,ConservedStateVector *UR)
+{
+    //determining which particle is on the left
+    //and which is on the right
+    if (P[i].pos < P[j].pos)
+    {
+        *UL = P[i].U;
+        *UR = P[j].U;
+    }
+    else
+    {
+        *UL = P[j].U;
+        *UR = P[i].U;
+    }
+}
+
+
+ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, double gamma)
+{
+    double ui = P[i].U.momentum / P[i].U.rho;
+    double Vi = P[i].volume;
+    double h = 2 * Vi;
+
+    PhysicalFluxVector Hi = lagrangian_flux(P[i].U,ui,gamma);
+    ConservedStateVector RHS = {0.0, 0.0, 0.0};
+
+    for (int j = 0; j < count; j++)
+    {
+        if (i == j)
+        {
+            continue;
+        }
+
+        double distance = fabs(P[i].pos - P[j].pos);
+
+        if (distance < 2*h)
+        {
+            double uj = P[j].U.momentum / P[j].U.rho;
+            double Vj = P[j].volume;
+
+            double wij = 0.5 * (ui + uj);
+            double dW = wendland_c4_deriv_1d(P[i].pos,P[j].pos,h);
+
+            ConservedStateVector UL, UR;
+
+            //piecewise just for initial testing - MUSCL l8r
+            reconstruct_particle_states(P, i, j, count, gamma, &UL, &UR);
+
+            PhysicalFluxVector Gij = lagrangian_rusanov_flux(UL,UR,gamma,wij);
+
+            //inside portion of first summation in Gao eqn. 8  'weight' is everything except Gij-Hi
+            double weight = -2.0 * dW * Vi * Vj;
+
+            //Gij-Hi
+            RHS.rho += weight * (Gij.mass_flux - Hi.mass_flux);
+            RHS.energy += weight * (Gij.energy_flux - Hi.energy_flux);
+            RHS.momentum += weight * (Gij.momentum_flux - Hi.momentum_flux);
+        }
+    }
+
+    return RHS;
+}
+
+
+double compute_lagrangian_dt_CFL(ParticleStruct *P, int count, double gamma)
+{
+    double Vmin = P[0].volume;
+
+    double umin = P[0].U.momentum / P[0].U.rho;
+    double umax = umin;
+
+    double cmax = 0.0;
+
+    for (int i = 1; i < count; i++)
+    {
+        double ui = P[i].U.momentum / P[i].U.rho;
+        double ci = speed_sound(P[i].U,gamma);
+
+        Vmin = fmin(Vmin,P[i].volume);
+        umin = fmin(umin,ui);
+        umax = fmax(umax,ui);
+        cmax = fmax(cmax,ci);
+    }
+    double amax = cmax + 0.5 * (umax-umin);
+
+    //using smalled Ccfl for testing
+    double dt = 0.25 * (Vmin/amax);
+    return dt;
+}
+
+//just an initial tester func for 1 time step returns 1 if passed 0 for fail
+int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, double dt, double gamma,int ghostCount)
+{
+
+    for (int i = 0; i < count; i++)
+    {
+        //keeping ghost particle states unchanged
+        if (i < ghostCount || i >= count - ghostCount)
+        {
+            P_NEW[i] = P[i];
+            continue;
+        }
+
+        double ui = P[i].U.momentum / P[i].U.rho;
+        double Vi = P[i].volume;
+
+        double dVdt = compute_volume_RHS(P,i,count);
+
+        ConservedStateVector RHS = compute_conserved_RHS(P,i,count,gamma);
+
+        P_NEW[i].pos = P[i].pos + dt * ui;
+
+        P_NEW[i].volume = Vi + dt * dVdt;
+        double Vnew = P_NEW[i].volume;
+
+        //making sure particle volume is valid
+        if (!isfinite(Vnew) || Vnew <= 0.0)
+        {
+            return 0;
+        }
+
+        //evolving all the stuff
+        P_NEW[i].U.rho = (Vi * P[i].U.rho + dt * RHS.rho) / Vnew;
+        P_NEW[i].U.energy = (Vi * P[i].U.energy + dt * RHS.energy) / Vnew;
+        P_NEW[i].U.momentum = (Vi * P[i].U.momentum + dt * RHS.momentum) / Vnew;
+
+        PrimitiveStateVector W = conserved_to_prim(P_NEW[i].U, gamma);
+
+        //checking for nonphysical states
+        if (!isfinite(W.rho) || W.rho <= 0.0 || !isfinite(W.velocity) || !isfinite(W.pressure) || W.pressure <= 0.0)
+        {
+            return 0;
+        }
+    }
+
+
+    return 1;
+}
+
+
+int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, double t_final,int ghostCount)
+{
+
+    double t = 0.0;
+    int stepCount = 0;
+
+    ParticleStruct *P_NEW = malloc(count * sizeof(ParticleStruct));
+
+    if (P_NEW == NULL)
+    {
+        return 0;
+    }
+
+    while (t < t_final)
+    {
+        double dt = compute_lagrangian_dt_CFL(P,count,gamma);
+
+        if (t + dt > t_final)
+        {
+            dt = t_final - t;
+        }
+        if (!isfinite(dt) || dt <= 0.0 || t + dt <= t)
+        {
+            printf("Invalid timestep\n");
+            free(P_NEW);
+            return 0;
+        }
+
+        int success = lagrangian_euler_step(P,P_NEW,count,dt,gamma,ghostCount);
+
+        if (!success)
+        {
+            printf("Invalid particle state at t = %lf\n", t);
+            free(P_NEW);
+            return 0;
+        }
+        //copy updated particle states into P
+        for (int i = 0; i < count; i++)
+        {
+            P[i] = P_NEW[i];
+        }
+
+        t += dt;
+        stepCount++;
+    }
+    printf("N = %d, Timesteps = %d, Final time = %.10lf\n",
+           count, stepCount, t);
+
+    free(P_NEW);
+
+    return 1;
+}
+
+

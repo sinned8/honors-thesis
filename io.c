@@ -74,3 +74,30 @@ void plot1d_csv_shu(const char * filename,int N,double t_final)
         printf("Error: Python plotting script failed.\n");
     }
 }
+
+void write_particles_to_csv(ParticleStruct *P, int count,double gamma, int ghostCount)
+{
+    FILE *fp = fopen("outputs/lagrangian_output.csv", "w");
+
+    if (fp == NULL)
+    {
+        printf("Error opening file.\n");
+        return;
+    }
+
+    fprintf(fp, "x,Density,Velocity,Pressure\n");
+
+    for (int i = ghostCount; i < count - ghostCount; i++)
+    {
+        PrimitiveStateVector W =
+            conserved_to_prim(P[i].U, gamma);
+
+        fprintf(fp, "%.15g,%.15g,%.15g,%.15g\n",
+                P[i].pos,
+                W.rho,
+                W.velocity,
+                W.pressure);
+    }
+
+    fclose(fp);
+}

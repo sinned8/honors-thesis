@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <math.h>
 
+#include "io.h"
+
 
 int main()
 {
@@ -111,10 +113,10 @@ int main()
     //**********************************************************|
     //          Particle testing                                |
     //**********************************************************|
-    int particleCount = 16;
-    ParticleStruct particles[16];
-
-    initial_particle_system(particles,particleCount,0,1);
+    // int particleCount = 16;
+    // ParticleStruct particles[16];
+    //
+    // initial_particle_system(particles,particleCount,0,1);
 
 
     // for (int i = 0; i < particleCount; i++)
@@ -129,22 +131,204 @@ int main()
     // double derivW = wendland_c4_deriv_1d(xi,xj,h);
     // printf("\n W = %lf \n W deriv = %lf",W,derivW);
 
-    for (int i = 0; i < particleCount; i++)
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     // same velo
+    //     // PrimitiveStateVector W = {1.0,1.0,1.0};
+    //
+    //     // expansion test
+    //     // PrimitiveStateVector W = {1.0,particles[i].pos,1.0};
+    //
+    //     // compression test
+    //     PrimitiveStateVector W = {1.0,-particles[i].pos,1.0};
+    //     particles[i].U = prim_to_conserved(W,gamma);
+    // }
+    //
+    // double dVdt = compute_volume_RHS(
+    //     particles,8,particleCount);
+    //
+    // printf("dV/dt = %.10lf\n",dVdt);
+
+    // FLux testing
+    // PrimitiveStateVector W = {1.0,2.0,2.0};
+    // double w = 2.0;
+    //
+    // ConservedStateVector U = prim_to_conserved(W,gamma);
+    //
+    // PhysicalFluxVector H = lagrangian_flux(
+    //     U,W.velocity,gamma);
+    // PhysicalFluxVector H_HAT = lagrangian_rusanov_flux(U,U,gamma,w);
+    //
+    // printf("Mass flux: %lf\n",H.mass_flux);
+    // printf("Momentum flux: %lf\n",H.momentum_flux);
+    // printf("Energy flux: %lf\n",H.energy_flux);
+    // printf("Rusanov Mass flux: %lf\n",H_HAT.mass_flux);
+    // printf("Rusanov Momentum flux: %lf\n",H_HAT.momentum_flux);
+    // printf("Rusanov Energy flux: %lf\n",H_HAT.energy_flux);
+
+    //constant flow test
+    // int particleCount = 16;
+    // ParticleStruct particles[16];
+    //
+    // initial_particle_system(
+    //     particles, particleCount, 0, 1);
+
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     PrimitiveStateVector W = {1.0, 2.0, 2.0};
+    //
+    //     particles[i].U = prim_to_conserved(W, gamma);
+    // }
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     PrimitiveStateVector W;
+    //
+    //     if (particles[i].pos < 0.5)
+    //     {
+    //         W = (PrimitiveStateVector){1.0, 0.0, 1.0};
+    //     }
+    //     else
+    //     {
+    //         W = (PrimitiveStateVector){0.125, 0.0, 1.0};
+    //     }
+    //
+    //     particles[i].U = prim_to_conserved(W, gamma);
+    // }
+
+    //uniform
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     PrimitiveStateVector W = {1.0, 2.0, 1.0};
+    //
+    //     particles[i].U = prim_to_conserved(W, gamma);
+    // }
+
+    //liner expansion
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     PrimitiveStateVector W = {
+    //         1.0, particles[i].pos, 1.0
+    //     };
+    //
+    //     particles[i].U = prim_to_conserved(W, gamma);
+    // }
+
+    //linear compression
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     PrimitiveStateVector W = {
+    //         1.0, -particles[i].pos, 1.0
+    //     };
+    //
+    //     particles[i].U = prim_to_conserved(W, gamma);
+    // }
+
+    // ConservedStateVector RHS = compute_conserved_RHS(
+    //     particles, 8, particleCount, gamma);
+    //
+    // double totalMassRHS = 0.0;
+    //
+    // for (int i = 0; i < particleCount; i++)
+    // {
+    //     ConservedStateVector RHS = compute_conserved_RHS(
+    //         particles, i, particleCount, gamma);
+    //
+    //     printf("Particle %d: Mass RHS = %.10lf\n",
+    //            i, RHS.rho);
+    //
+    //     totalMassRHS += RHS.rho;
+    // }
+    //
+    //     initial_particle_system(
+    //         particles, particleCount, 0, 1);
+    //
+    //     for (int i = 0; i < particleCount; i++)
+    //     {
+    //         PrimitiveStateVector W;
+    //
+    //         if (particles[i].pos < 0.5)
+    //         {
+    //             W = (PrimitiveStateVector){1.0, 0.0, 1.0};
+    //         }
+    //         else
+    //         {
+    //             W = (PrimitiveStateVector){0.125, 0.0, 1.0};
+    //         }
+    //
+    //         particles[i].U = prim_to_conserved(W, gamma);
+    //     }
+    //
+    //     int success = update_lagrangian_particles(
+    //         particles, particleCount, gamma, 0.2);
+    //
+    //     if (!success)
+    //     {
+    //         return 1;
+    //     }
+    //
+    //     double totalMassBefore = 0.0;
+    //     double totalMassAfter = 0.0;
+    //
+    //     for (int i = 0; i < particleCount; i++)
+    //     {
+    //         totalMassBefore +=
+    //             particles[i].volume * particles[i].U.rho;
+    //
+    //         totalMassAfter +=
+    //             particles[i].volume * particles[i].U.rho;
+    //
+    //         PrimitiveStateVector W =
+    //             conserved_to_prim(particles[i].U, gamma);
+    //
+    //         printf("Particle %d: x = %.10lf, V = %.10lf, "
+    //                "rho = %.10lf, u = %.10lf, p = %.10lf\n",
+    //                i, particles[i].pos,
+    //                particles[i].volume,
+    //                W.rho, W.velocity, W.pressure);
+    //     }
+    //
+    //     printf("Initial mass: %.10lf\n", totalMassBefore);
+    //     printf("Updated mass: %.10lf\n", totalMassAfter);
+
+    //**********************************************************|
+    //          Particle testing    SOD                         |
+    //**********************************************************|
+
+    int particleCount = 200;
+
+    int totalSizeParticles =
+        particleCount + 2 * NGHOST_PARTICLES;
+
+    PrimitiveStateVector W1 = {1.0, 0.0, 1.0};
+    PrimitiveStateVector W2 = {0.125, 0.0, 0.1};
+
+    ConservedStateVector UL = prim_to_conserved(W1, gamma);
+    ConservedStateVector UR = prim_to_conserved(W2, gamma);
+
+    ParticleStruct *particles =
+        malloc(totalSizeParticles * sizeof(ParticleStruct));
+
+    if (particles == NULL)
     {
-        // same velo
-        // PrimitiveStateVector W = {1.0,1.0,1.0};
-
-        // expansion test
-        // PrimitiveStateVector W = {1.0,particles[i].pos,1.0};
-
-        // compression test
-        PrimitiveStateVector W = {1.0,-particles[i].pos,1.0};
-        particles[i].U = prim_to_conserved(W,gamma);
+        return 1;
     }
 
-    double dVdt = compute_volume_RHS(
-        particles,8,particleCount);
+    init_sod_particles_1d(
+        particles, UL, UR, particleCount, 0.0, 1.0);
 
-    printf("dV/dt = %.10lf\n",dVdt);
+    int success = update_lagrangian_particles(
+        particles, totalSizeParticles, gamma, 0.2, NGHOST_PARTICLES);
 
+    if (!success)
+    {
+        free(particles);
+        return 1;
+    }
+
+    write_particles_to_csv(
+        particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+
+    plot1d_csv_sod("outputs/lagrangian_output.csv");
+
+    free(particles);
 }
