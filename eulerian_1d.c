@@ -196,6 +196,8 @@ void compute_euler_fluxes(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HA
     }
 }
 
+
+
 void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_CELL,
     int gridSize, double gamma, double t_final, double x_min,double x_max,bool periodic)
 {
@@ -269,11 +271,13 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
         stepCount++;
 
     }
-    write_state_to_csv(U_CELL + NGHOST,gridSize,gamma,t,dx,x_min);
-    const char *output = "outputs/output.csv";
-    printf("Writing to file: %s\n", output);
+    // ***!ALL THIS STUFF NEEDS TO BE MOVED TO MAIN DURING TESTING!***
+    //
+    // write_state_to_csv(U_CELL + NGHOST,gridSize,gamma,t,dx,x_min);
+    // const char *output = "outputs/output.csv";
+    // printf("Writing to file: %s\n", output);
     // plot1d_csv_shu(output,gridSize,t_final);
-    plot1d_csv_sod(output);
+    // plot1d_csv_sod(output);
     // printf("N = %d, Timesteps = %d, Final time = %.15e\n",
     //    gridSize, stepCount, t);
 
@@ -281,6 +285,88 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
     free(U_STAGE);
     free(RHS);
 }
+
+//used for baseline comparison only, this is basically the OG flux implementation
+// but i kept the ghost cells
+void compute_euler_fluxes_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
+    int gridSize, double gamma)
+{
+    for (int i = NGHOST - 1; i < gridSize + NGHOST; ++i)
+    {
+        F_HAT_CELL[i] = rusanov_flux(
+            U_CELL[i],U_CELL[i+1],gamma);
+    }
+}
+
+// used for baseline comparison only OG implementation
+void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
+    int gridSize, double gamma, double t_final,double x_min, double x_max, bool periodic)
+{
+    const double dx = (x_max - x_min) / gridSize;
+    const int totalSize = gridSize + 2 * NGHOST;
+
+    double t = 0;
+    int stepCount = 0;
+
+    ConservedStateVector *U_CELL_OLD =
+        malloc(totalSize * sizeof(ConservedStateVector));
+
+    ConservedStateVector *U_CELL_NEW =
+        malloc(totalSize * sizeof(ConservedStateVector));
+
+    while (t < t_final)
+    {
+        if (periodic)
+        {
+            apply_periodic_ghosts(U_CELL,gridSize);
+        }
+
+        double dt = compute_dt_CFL(
+            U_CELL+NGHOST,dx,gridSize,gamma);
+
+        if (t + dt > t_final)
+        {
+            dt = t_final - t;
+        }
+
+        U_CELL_OLD = copy_1d_array(
+            U_CELL,U_CELL_OLD,totalSize);
+
+        U_CELL_NEW = copy_1d_array(
+            U_CELL,U_CELL_NEW,totalSize);
+
+        compute_euler_fluxes_first_order(
+            U_CELL_OLD,F_HAT_CELL,gridSize,gamma);
+
+        for (int i = NGHOST; i < gridSize + NGHOST; ++i)
+        {
+            U_CELL_NEW[i].rho = U_CELL_OLD[i].rho
+                - (dt/dx * (F_HAT_CELL[i].mass_flux
+                - F_HAT_CELL[i-1].mass_flux));
+
+            U_CELL_NEW[i].momentum = U_CELL_OLD[i].momentum
+                - (dt/dx * (F_HAT_CELL[i].momentum_flux
+                - F_HAT_CELL[i-1].momentum_flux));
+
+            U_CELL_NEW[i].energy = U_CELL_OLD[i].energy
+                - (dt/dx * (F_HAT_CELL[i].energy_flux
+                - F_HAT_CELL[i-1].energy_flux));
+        }
+
+        U_CELL = copy_1d_array(
+            U_CELL_NEW,U_CELL,totalSize);
+
+        t += dt;
+        stepCount++;
+    }
+
+    printf("N = %d, Timesteps = %d, Final time = %.15e\n",
+        gridSize,stepCount,t);
+
+    free(U_CELL_OLD);
+    free(U_CELL_NEW);
+}
+
 
 double compute_dt_CFL(ConservedStateVector *U_CELL,double dx,int gridSize, double gamma)
 {
