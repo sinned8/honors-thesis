@@ -294,7 +294,7 @@ int main()
     //          Particle testing    SOD                         |
     //**********************************************************|
 
-    int particleCount = 200;
+    int particleCount = 1600;
 
     int totalSizeParticles =
         particleCount + 2 * NGHOST_PARTICLES;
@@ -316,8 +316,10 @@ int main()
     init_sod_particles_1d(
         particles, UL, UR, particleCount, 0.0, 1.0);
 
-    int success = update_lagrangian_particles(
-        particles, totalSizeParticles, gamma, 0.2, NGHOST_PARTICLES);
+    printf("\nInitial conserved quantities:\n");
+    compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
+
+    int success = update_lagrangian_particles(particles, totalSizeParticles, gamma, 0.2, NGHOST_PARTICLES);
 
     if (!success)
     {
@@ -325,10 +327,64 @@ int main()
         return 1;
     }
 
-    write_particles_to_csv(
-        particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+    printf("\nFinal conserved quantities:\n");
+    compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
 
-    plot1d_csv_sod("outputs/lagrangian_output.csv");
+    // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+    //
+    // plot1d_csv_sod("outputs/lagrangian_output.csv");
 
     free(particles);
+
+
+    //**********************************************************|
+    //          Particle testing    SHU OSHER                   |
+    //**********************************************************|
+    // int particleCount = 1600;
+    // double t_final = 1.8;
+    //
+    // double dx = (x_max_shu - x_min_shu) / particleCount;
+    //
+    // PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
+    // PrimitiveStateVector W2 = {1.0, 0.0, 1.0};
+    //
+    // ConservedStateVector UL = prim_to_conserved(W1, gamma);
+    // ConservedStateVector UR = prim_to_conserved(W2, gamma);
+    //
+    // //extra particles needed bc of the mvmt
+    // //of the LHS of the domain
+    // double displacement = W1.velocity * t_final;
+    //
+    // int extraParticles = (int)ceil((displacement + 0.5) / dx);
+    //
+    // double x_min_extended = x_min_shu - extraParticles * dx;
+    //
+    // int physicalParticles = particleCount + extraParticles;
+    //
+    // int totalSizeParticles =physicalParticles + 2 * NGHOST_PARTICLES;
+    //
+    // ParticleStruct *particles =malloc(totalSizeParticles * sizeof(ParticleStruct));
+    //
+    // if (particles == NULL)
+    // {
+    //     return 1;
+    // }
+    //
+    // init_shu_osher_particles_1d(particles, UL, UR, physicalParticles,
+    //     x_min_extended, x_max_shu);
+    //
+    // int success = update_lagrangian_particles(particles, totalSizeParticles, gamma,
+    //     t_final, NGHOST_PARTICLES);
+    //
+    // if (!success)
+    // {
+    //     free(particles);
+    //     return 1;
+    // }
+    //
+    // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+    //
+    // plot1d_csv_shu("outputs/lagrangian_output.csv", particleCount, t_final);
+    //
+    // free(particles);
 }

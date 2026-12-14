@@ -32,4 +32,9 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
 void init_sod_particles_1d(ParticleStruct *P, ConservedStateVector UL, ConservedStateVector UR,
     int particleCount, double x_min, double x_max);
 
+void init_shu_osher_particles_1d(ParticleStruct *P, ConservedStateVector UL, ConservedStateVector UR,
+    int particleCount, double x_min, double x_max);
+
+void compute_particle_totals(ParticleStruct *P, int count, int ghostCount);
+
 #endif

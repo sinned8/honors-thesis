@@ -29,10 +29,15 @@ fig, axes = plt.subplots(
     sharex=True
 )
 
-axes[0].plot(x, rho, linewidth=1.2 , label="WENO3 + SSP-RK2 + Rusanov")
+# axes[0].plot(x, rho, linewidth=1.2 , label="WENO3 + SSP-RK2 + Rusanov")
+# axes[0].set_ylabel("Density")
+# axes[0].grid(alpha=0.25)
+# axes[0].legend(loc="upper right")
+
+axes[0].plot(x, rho, linewidth=1.2 , label="SPH + FWD Euler + Rusanov")
 axes[0].set_ylabel("Density")
 axes[0].grid(alpha=0.25)
-axes[0].legend(loc="upper right")
+axes[0].legend(loc="lower left")
 
 axes[1].plot(x, velocity, linewidth=1.2)
 axes[1].set_ylabel("Velocity")
@@ -55,11 +60,18 @@ plt.show()
 #comparison vs reference image plot
 plt.figure(figsize=(10, 4.5))
 
+# plt.plot(
+#     x,
+#     rho,
+#     linewidth=1.3,
+#     label="WENO3 + SSP-RK2 + Rusanov"
+# )
+
 plt.plot(
     x,
     rho,
     linewidth=1.3,
-    label="WENO3 + SSP-RK2 + Rusanov"
+    label="SPH + FWD Euler + Rusanov"
 )
 
 plt.xlabel("x")

@@ -35,6 +35,30 @@ void init_sod_particles_1d(ParticleStruct *P, ConservedStateVector UL, Conserved
     }
 }
 
+void init_shu_osher_particles_1d(ParticleStruct *P, ConservedStateVector UL, ConservedStateVector UR,
+    int particleCount, double x_min, double x_max)
+{
+    double dx = (x_max - x_min) / particleCount;
+    int totalSize = particleCount + 2 * NGHOST_PARTICLES;
+
+    for (int i = 0; i < totalSize; i++)
+    {
+        double xi = x_min + (i-NGHOST_PARTICLES + 0.5) * dx;
+        P[i].pos = xi;
+        P[i].volume = dx;
+
+        if (xi < -4.0)
+        {
+            P[i].U = UL;
+        }
+        else
+        {
+            UR.rho = 1.0 + 0.2 * sin(5.0 * xi);
+            P[i].U = UR;
+        }
+    }
+}
+
 void initial_particle_system(ParticleStruct *U,int count,double x_min,double x_max)
 {
     double dx = (x_max - x_min) / count;
@@ -182,17 +206,25 @@ ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, 
 
         double distance = fabs(P[i].pos - P[j].pos);
 
-        if (distance < 2*h)
+        //potential fix for SPH shock propagation error... gonna avg the
+        //two kernel gradients in hopes of achieving a symmetric kernel gradient
+        double hj = 2.0 * P[j].volume;
+        if (distance < 2.0 * fmax(h, hj))
         {
             double uj = P[j].U.momentum / P[j].U.rho;
             double Vj = P[j].volume;
 
             double wij = 0.5 * (ui + uj);
-            double dW = wendland_c4_deriv_1d(P[i].pos,P[j].pos,h);
+
+            //part of the fix for bad shock propagation, taking the avg
+            // of both kernels to try and fix...
+            double dWi = wendland_c4_deriv_1d(P[i].pos, P[j].pos, h);
+            double dWj = wendland_c4_deriv_1d(P[i].pos, P[j].pos, hj);
+            double dW = 0.5 * (dWi + dWj);
 
             ConservedStateVector UL, UR;
 
-            //piecewise just for initial testing - MUSCL l8r
+            //piecewise just for initial testing - MUSCL l8r ?
             reconstruct_particle_states(P, i, j, count, gamma, &UL, &UR);
 
             PhysicalFluxVector Gij = lagrangian_rusanov_flux(UL,UR,gamma,wij);
@@ -244,9 +276,15 @@ int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, do
     for (int i = 0; i < count; i++)
     {
         //keeping ghost particle states unchanged
+        //but now allowing positions to evolve since shu osher test has velocity
         if (i < ghostCount || i >= count - ghostCount)
         {
             P_NEW[i] = P[i];
+
+            double ui = P[i].U.momentum / P[i].U.rho;
+
+            P_NEW[i].pos = P[i].pos + dt * ui;
+
             continue;
         }
 
@@ -332,12 +370,35 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         t += dt;
         stepCount++;
     }
-    printf("N = %d, Timesteps = %d, Final time = %.10lf\n",
-           count, stepCount, t);
+    // printf("N = %d, Timesteps = %d, Final time = %.10lf\n",
+    //        count, stepCount, t);
 
     free(P_NEW);
 
     return 1;
 }
 
+//using this for conservation diagnostics
+void compute_particle_totals(ParticleStruct *P, int count, int ghostCount)
+{
+    double mass = 0.0;
+    double momentum = 0.0;
+    double energy = 0.0;
+    double volume = 0.0;
 
+    for (int i = ghostCount; i < count - ghostCount; i++)
+    {
+        mass += P[i].volume * P[i].U.rho;
+
+        momentum += P[i].volume * P[i].U.momentum;
+
+        energy += P[i].volume * P[i].U.energy;
+
+        volume += P[i].volume;
+    }
+
+    printf("Total mass: %.10lf\n", mass);
+    printf("Total momentum: %.10lf\n", momentum);
+    printf("Total energy: %.10lf\n", energy);
+    printf("Total volume: %.10lf\n", volume);
+}
