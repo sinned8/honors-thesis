@@ -3,6 +3,8 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.io import loadmat
+from pathlib import Path
+
 
 
 
@@ -20,6 +22,9 @@ rho = df["Density"]
 velocity = df["Velocity"]
 pressure = df["Pressure"]
 
+root = Path(__file__).resolve().parent.parent
+reference = loadmat(root / "external" / "SHU_RHO_PROFILE_EXACT.mat")
+
 
 
 #debugging plot
@@ -35,6 +40,7 @@ fig, axes = plt.subplots(
 # axes[0].legend(loc="upper right")
 
 axes[0].plot(x, rho, linewidth=1.2 , label="SPH + FWD Euler + Rusanov")
+# axes[0].plot(x, rho, linewidth=1.2 , label="First-Order FVM (Rusanov + FWD Euler)")
 axes[0].set_ylabel("Density")
 axes[0].grid(alpha=0.25)
 axes[0].legend(loc="lower left")
@@ -56,8 +62,6 @@ plt.show()
 
 
 
-
-#comparison vs reference image plot
 plt.figure(figsize=(10, 4.5))
 
 # plt.plot(
@@ -72,12 +76,25 @@ plt.plot(
     rho,
     linewidth=1.3,
     label="SPH + FWD Euler + Rusanov"
+    # label="First-Order FVM (Rusanov + FWD Euler)"
 )
 
 plt.xlabel("x")
 plt.ylabel("Density")
 plt.title(f"Shu–Osher Density — N = {N}, t = {T_FINAL}")
 plt.xlim(-5, 5)
+
+x_ref = reference["xv"].flatten()
+rho_ref = reference["r"].flatten()
+
+plt.plot(
+    x_ref,
+    rho_ref,
+    color="black",
+    linestyle="--",
+    linewidth=1.0,
+    label="WENO5 Reference"
+)
 
 plt.grid(alpha=0.25)
 plt.legend()

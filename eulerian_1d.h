@@ -1,5 +1,9 @@
 #ifndef EULERIAN_1D_H
 #define EULERIAN_1D_H
+
+#include "shared_euler.h"
+#include <stdbool.h>
+
 #define NGHOST 2
 
 void init_sod_grid_1d(ConservedStateVector *U_CELL,

@@ -24,7 +24,7 @@ int main()
     //***********************************************************|
     //              SOD TEST & SOD ICs                           |
     //***********************************************************|
-    //
+
     // PrimitiveStateVector W1 = {1.0, 0, 1.0};
     // PrimitiveStateVector W2 = {0.125, 0, 0.1};
     //
@@ -32,10 +32,17 @@ int main()
     // ConservedStateVector U2 = prim_to_conserved(W2,gamma);
     // ConservedStateVector *U_CELL = malloc(totalSize * sizeof(ConservedStateVector));
     // PhysicalFluxVector *F_HAT_CELL = malloc( (totalSize - 1) * sizeof(PhysicalFluxVector));
-    //
+    // double dx = (x_max_sod - x_min_sod) / gridSize;
     // init_sod_grid_1d(U_CELL,U,U2,gridSize,x_min_sod,x_max_sod);
-    // compute_euler_fluxes(U_CELL,F_HAT_CELL,gridSize,gamma);
-    // update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,0.2,x_min_sod,x_max_sod,false);
+    //
+    // // update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,0.2,x_min_sod,x_max_sod,false);
+    //
+    // update_euler_grid_first_order(U_CELL,F_HAT_CELL,gridSize,gamma,0.2,x_min_sod,x_max_sod,false);
+    //
+    // write_state_to_csv(U_CELL + NGHOST,gridSize, gamma,0.2,dx,x_min_sod);
+    //
+    // plot1d_csv_sod("outputs/output.csv");
+    //
     // free(U_CELL);
     // free(F_HAT_CELL);
 
@@ -44,35 +51,38 @@ int main()
     //          SHU OSHER TEST & ICs                            |
     //**********************************************************|
 
+    // bool firstOrder = true;
+    // double t_final = 1.8;
+    // double dx = (x_max_shu - x_min_shu) / gridSize;
+    //
     // PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
-    // //rho is converted to init_shu_osher_1d
     // PrimitiveStateVector W2 = {1, 0, 1};
     //
     // ConservedStateVector U = prim_to_conserved(W1,gamma);
     // ConservedStateVector U2 = prim_to_conserved(W2,gamma);
-    // ConservedStateVector *U_CELL = malloc(totalSize * sizeof(ConservedStateVector));
-    // PhysicalFluxVector *F_HAT_CELL = malloc( (totalSize - 1) * sizeof(PhysicalFluxVector));
     //
-    // init_shu_osher_1d(U_CELL,U,U2,gridSize,x_min_shu,x_max_shu);
-    // update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,1.8,x_min_shu,x_max_shu,false);
-    // free(U_CELL);
-    // free(F_HAT_CELL);
-
-    // double out1 = weno3_left(1,1,10);
-    // double out2 = weno3_right(10,1,1);
-    // printf("%lf",out2);
+    // ConservedStateVector *U_CELL =
+    //     malloc(totalSize * sizeof(ConservedStateVector));
     //
-    // // CONSTANT TEST CASE
-    // PrimitiveStateVector W1 = {1.0, 1.0, 1.0};
-    // PrimitiveStateVector W2 = {1.0, 1.0, 1.0};
+    // PhysicalFluxVector *F_HAT_CELL = malloc((totalSize - 1) * sizeof(PhysicalFluxVector));
     //
-    // ConservedStateVector U = prim_to_conserved(W1,gamma);
-    // ConservedStateVector U2 = prim_to_conserved(W2,gamma);
-    // ConservedStateVector *U_CELL = malloc(totalSize * sizeof(ConservedStateVector));
-    // PhysicalFluxVector *F_HAT_CELL = malloc( (totalSize - 1) * sizeof(PhysicalFluxVector));
+    // init_shu_osher_1d(U_CELL,U,U2,gridSize, x_min_shu,x_max_shu);
     //
-    // init_sod_grid_1d(U_CELL,U,U2,gridSize,x_min_sod,x_max_sod);
-    // update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,0.2,x_min_sod,x_max_sod);
+    // if (firstOrder)
+    // {
+    //     update_euler_grid_first_order(U_CELL,F_HAT_CELL,gridSize,gamma,
+    //         t_final,x_min_shu,x_max_shu,false);
+    // }
+    // else
+    // {
+    //     update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,
+    //         t_final,x_min_shu,x_max_shu,false);
+    // }
+    //
+    // write_state_to_csv(U_CELL + NGHOST,gridSize,gamma,t_final,dx,x_min_shu);
+    // //
+    // plot1d_csv_shu("outputs/output.csv",gridSize,t_final);
+    //
     // free(U_CELL);
     // free(F_HAT_CELL);
 
@@ -294,7 +304,7 @@ int main()
     //          Particle testing    SOD                         |
     //**********************************************************|
 
-    int particleCount = 1600;
+    int particleCount = 3200;
 
     int totalSizeParticles =
         particleCount + 2 * NGHOST_PARTICLES;
@@ -316,9 +326,9 @@ int main()
     init_sod_particles_1d(
         particles, UL, UR, particleCount, 0.0, 1.0);
 
-    printf("\nInitial conserved quantities:\n");
-    compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
-
+    // printf("\nInitial conserved quantities:\n");
+    // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
+    //
     int success = update_lagrangian_particles(particles, totalSizeParticles, gamma, 0.2, NGHOST_PARTICLES);
 
     if (!success)
@@ -327,12 +337,12 @@ int main()
         return 1;
     }
 
-    printf("\nFinal conserved quantities:\n");
-    compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
+    // printf("\nFinal conserved quantities:\n");
+    // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
 
-    // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
-    //
-    // plot1d_csv_sod("outputs/lagrangian_output.csv");
+    write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+
+    plot1d_csv_sod("outputs/lagrangian_output.csv");
 
     free(particles);
 
@@ -340,7 +350,7 @@ int main()
     //**********************************************************|
     //          Particle testing    SHU OSHER                   |
     //**********************************************************|
-    // int particleCount = 1600;
+    // int particleCount = 3200;
     // double t_final = 1.8;
     //
     // double dx = (x_max_shu - x_min_shu) / particleCount;
@@ -383,8 +393,8 @@ int main()
     // }
     //
     // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
-    //
-    // plot1d_csv_shu("outputs/lagrangian_output.csv", particleCount, t_final);
-    //
+
+    // plot1d_csv_shu("outputs/shu_SPH_SymGrad_N3200.csv", particleCount, t_final);
+
     // free(particles);
 }

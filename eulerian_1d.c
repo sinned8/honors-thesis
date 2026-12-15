@@ -227,6 +227,11 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
         {
             dt = t_final -t;
         }
+        if (!isfinite(dt) || dt <= 0.0 || t + dt <= t)
+        {
+            printf("Invalid timestep\n");
+            break;
+        }
 
         U_STAGE = copy_1d_array(U_CELL,U_STAGE,totalSize);
 
@@ -278,8 +283,8 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
     // printf("Writing to file: %s\n", output);
     // plot1d_csv_shu(output,gridSize,t_final);
     // plot1d_csv_sod(output);
-    // printf("N = %d, Timesteps = %d, Final time = %.15e\n",
-    //    gridSize, stepCount, t);
+    printf("N = %d, Timesteps = %d, Final time = %.15e\n",
+       gridSize, stepCount, t);
 
     free(U_CELL_NEW);
     free(U_STAGE);
@@ -328,7 +333,11 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
         {
             dt = t_final - t;
         }
-
+        if (!isfinite(dt) || dt <= 0.0 || t + dt <= t)
+        {
+            printf("Invalid timestep\n");
+            break;
+        }
         U_CELL_OLD = copy_1d_array(
             U_CELL,U_CELL_OLD,totalSize);
 

@@ -3,7 +3,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
-from sod_exact import exact_sod_solution,calculate_errors
+from sod_exact import exact_sod_solution
 
 
 x_exact = np.linspace(0.0, 1.0, 1000)
@@ -31,27 +31,13 @@ p_num = data["Pressure"].to_numpy()
 
 
 N = len(x_num)
-dx = 1.0 / N
-#exact density at cell centers
-rho_exact_cells, _, _ = exact_sod_solution(
-    x_num,
-    t,
-    x0=0.5,
-    gamma=1.4
-)
-#calculating and displaying density error
-L1, L2, Linf = calculate_errors(rho_num, rho_exact_cells, dx)
-print(f"N = {N}")
-print(f"L1 = {L1:.8e}")
-print(f"L2 = {L2:.8e}")
-print(f"Linf = {Linf:.8e}")
-
 fig, axes = plt.subplots(3, 1, figsize=(8, 9))
 
 # Density
 axes[0].plot(x_exact, rho_exact, label="Exact")
-#axes[0].plot(x_num, rho_num, "o", markersize=2, label="WENO3 + Rusanov + SSP-RK2")
-axes[0].plot(x_num, rho_num, "o", markersize=2, label="Lagrangian SPH + Rusanov + Forward Euler")
+#axes[0].plot(x_num, rho_num, "o", markersize=2, label="FVM (WENO3 + SSP-RK2) ")
+# axes[0].plot(x_num, rho_num, "o", markersize=2, label="Lagrangian SPH (Rusanov + FWD Euler) ")
+axes[0].plot(x_num, rho_num, "o", markersize=2, label="First-Order FVM (Rusanov + FWD Euler)")
 axes[0].set_ylabel("Density")
 axes[0].legend(loc="lower left")
 
@@ -80,7 +66,9 @@ axes[2].set_ylabel("Pressure")
 axes[2].set_xlabel("x")
 axes[2].legend()
 
-fig.suptitle(f"Sod Problem — Lagrangian SPH + Rusanov + Forward Euler, N = {N}, t = {t}")
+#fig.suptitle(f"Sod Problem — Lagrangian SPH + Rusanov + Forward Euler, N = {N}, t = {t}")
+fig.suptitle(f"Sod Problem — First-Order FVM (Rusanov + FWD Euler), N = {N}, t = {t}")
+
 
 plt.tight_layout()
 plt.show()

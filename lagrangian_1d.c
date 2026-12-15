@@ -103,7 +103,7 @@ double wendland_c4_deriv_1d(double xi, double xj, double h)
     return derivative;
 }
 
-double compute_volume_RHS(ParticleStruct *P ,int i, double count)
+double compute_volume_RHS(ParticleStruct *P ,int i, int start, int end)
 {
     double ui = P[i].U.momentum / P[i].U.rho;
     double Vi = P[i].volume;
@@ -111,7 +111,9 @@ double compute_volume_RHS(ParticleStruct *P ,int i, double count)
     double h = 2 *Vi;
 
     double dVdt = 0.0;
-    for (int j=0;j<count;j++)
+
+    //now uses ordered pair particle search
+    for (int j = start; j < end; j++)
     {
         if (i == j)
         {
@@ -188,7 +190,7 @@ void reconstruct_particle_states(ParticleStruct *P, int i, int j, int count,doub
 }
 
 
-ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, double gamma)
+ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, double gamma, int start, int end)
 {
     double ui = P[i].U.momentum / P[i].U.rho;
     double Vi = P[i].volume;
@@ -197,7 +199,8 @@ ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, 
     PhysicalFluxVector Hi = lagrangian_flux(P[i].U,ui,gamma);
     ConservedStateVector RHS = {0.0, 0.0, 0.0};
 
-    for (int j = 0; j < count; j++)
+    //now uses order particle search instead of brute force
+    for (int j = start; j < end; j++)
     {
         if (i == j)
         {
@@ -273,6 +276,8 @@ double compute_lagrangian_dt_CFL(ParticleStruct *P, int count, double gamma)
 int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, double dt, double gamma,int ghostCount)
 {
 
+    double radius = compute_search_radius(P, count);
+
     for (int i = 0; i < count; i++)
     {
         //keeping ghost particle states unchanged
@@ -291,13 +296,19 @@ int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, do
         double ui = P[i].U.momentum / P[i].U.rho;
         double Vi = P[i].volume;
 
-        double dVdt = compute_volume_RHS(P,i,count);
+        //finding the bounds of the neighborhood for particle i for
+        //new ordered particle search
+        int start, end;
 
-        ConservedStateVector RHS = compute_conserved_RHS(P,i,count,gamma);
+        find_neighbor_bounds(P,i,count,radius,&start,&end);
+
+        //both now use new ordered particle search
+        double dVdt = compute_volume_RHS(P,i,start,end);
+        ConservedStateVector RHS = compute_conserved_RHS(P,i,count,gamma,start,end);
 
         P_NEW[i].pos = P[i].pos + dt * ui;
-
         P_NEW[i].volume = Vi + dt * dVdt;
+
         double Vnew = P_NEW[i].volume;
 
         //making sure particle volume is valid
@@ -370,8 +381,9 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         t += dt;
         stepCount++;
     }
-    // printf("N = %d, Timesteps = %d, Final time = %.10lf\n",
-    //        count, stepCount, t);
+    printf("Physical particles = %d, Total particles = %d, "
+       "Timesteps = %d, Final time = %.15e\n",
+       count - 2 * ghostCount, count, stepCount, t);
 
     free(P_NEW);
 
@@ -401,4 +413,69 @@ void compute_particle_totals(ParticleStruct *P, int count, int ghostCount)
     printf("Total momentum: %.10lf\n", momentum);
     printf("Total energy: %.10lf\n", energy);
     printf("Total volume: %.10lf\n", volume);
+}
+
+//used for determining max search radius for new neighborhood search (ordered particle search)
+// &  checks that particles are still spatially ordered
+double compute_search_radius(ParticleStruct *P, int count)
+{
+    double Vmax = P[0].volume;
+
+    for (int i = 1; i < count; i++)
+    {
+        //checking whether particles have crossed
+        if (P[i].pos < P[i-1].pos)
+        {
+            printf("Warning: Particle ordering violated at i = %d\n", i);
+            return -1.0;
+        }
+
+        Vmax = fmax(Vmax, P[i].volume);
+    }
+
+    return 4.0 * Vmax;
+}
+
+//determines the bounds of the candidate neighborhood for particle i
+void find_neighbor_bounds(ParticleStruct *P, int i, int count, double radius, int *start, int *end)
+{
+    //if particles are unordered use brute force
+    if (radius < 0.0)
+    {
+        *start = 0;
+        *end = count;
+        return;
+    }
+
+    int left = i;
+    int right = i;
+
+    //searching for neighbors to the left
+    for (int j = i - 1; j >= 0; j--)
+    {
+        double distance = fabs(P[i].pos - P[j].pos);
+
+        if (distance >= radius)
+        {
+            break;
+        }
+
+        left = j;
+    }
+
+    //searching for neighbors to the right
+    for (int j = i + 1; j < count; j++)
+    {
+        double distance = fabs(P[i].pos - P[j].pos);
+
+        if (distance >= radius)
+        {
+            break;
+        }
+
+        right = j;
+    }
+
+    *start = left;
+    *end = right + 1;
 }
