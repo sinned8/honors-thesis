@@ -214,6 +214,8 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
 
     // write_state_to_csv(U_CELL,gridSize,gamma,t,dx);
     int stepCount  = 0;
+
+    double startTime = wall_time();
     while (t < t_final)
     {
         if (periodic)
@@ -283,8 +285,12 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
     // printf("Writing to file: %s\n", output);
     // plot1d_csv_shu(output,gridSize,t_final);
     // plot1d_csv_sod(output);
-    printf("N = %d, Timesteps = %d, Final time = %.15e\n",
-       gridSize, stepCount, t);
+    double endTime = wall_time();
+    double runtime = endTime - startTime;
+
+    printf("N = %d, Total cells = %d, ""Timesteps = %d, Final time = %.15e\n",
+           gridSize, totalSize, stepCount, t);
+    printf("Runtime = %.9lf seconds\n", runtime);
 
     free(U_CELL_NEW);
     free(U_STAGE);
@@ -313,11 +319,12 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
     double t = 0;
     int stepCount = 0;
 
-    ConservedStateVector *U_CELL_OLD =
-        malloc(totalSize * sizeof(ConservedStateVector));
+    ConservedStateVector *U_CELL_OLD = malloc(totalSize * sizeof(ConservedStateVector));
 
-    ConservedStateVector *U_CELL_NEW =
-        malloc(totalSize * sizeof(ConservedStateVector));
+    ConservedStateVector *U_CELL_NEW = malloc(totalSize * sizeof(ConservedStateVector));
+
+
+    double startTime = wall_time();
 
     while (t < t_final)
     {
@@ -338,14 +345,11 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
             printf("Invalid timestep\n");
             break;
         }
-        U_CELL_OLD = copy_1d_array(
-            U_CELL,U_CELL_OLD,totalSize);
+        U_CELL_OLD = copy_1d_array(U_CELL,U_CELL_OLD,totalSize);
 
-        U_CELL_NEW = copy_1d_array(
-            U_CELL,U_CELL_NEW,totalSize);
+        U_CELL_NEW = copy_1d_array(U_CELL,U_CELL_NEW,totalSize);
 
-        compute_euler_fluxes_first_order(
-            U_CELL_OLD,F_HAT_CELL,gridSize,gamma);
+        compute_euler_fluxes_first_order(U_CELL_OLD,F_HAT_CELL,gridSize,gamma);
 
         for (int i = NGHOST; i < gridSize + NGHOST; ++i)
         {
@@ -362,15 +366,19 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
                 - F_HAT_CELL[i-1].energy_flux));
         }
 
-        U_CELL = copy_1d_array(
-            U_CELL_NEW,U_CELL,totalSize);
+        U_CELL = copy_1d_array(U_CELL_NEW,U_CELL,totalSize);
 
         t += dt;
         stepCount++;
     }
 
-    printf("N = %d, Timesteps = %d, Final time = %.15e\n",
-        gridSize,stepCount,t);
+    double endTime = wall_time();
+    double runtime = endTime - startTime;
+
+    printf("N = %d, Total cells = %d, " "Timesteps = %d, Final time = %.15e\n",
+           gridSize, totalSize, stepCount, t);
+
+    printf("Runtime = %.9lf seconds\n", runtime);
 
     free(U_CELL_OLD);
     free(U_CELL_NEW);

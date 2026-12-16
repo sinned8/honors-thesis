@@ -1,5 +1,6 @@
 #include "shared_euler.h"
 #include <math.h>
+#include <windows.h>
 
 //switching from primitive states to conserved states
 ConservedStateVector prim_to_conserved(const PrimitiveStateVector w, const double gamma)
@@ -68,3 +69,17 @@ PhysicalFluxVector rusanov_flux(ConservedStateVector UL, ConservedStateVector UR
 }
 
 
+// basic wall clock func that returns time in seconds
+double wall_time(void)
+{
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+
+    //returns ticks per second
+    QueryPerformanceFrequency(&frequency);
+
+    //returns current counter value
+    QueryPerformanceCounter(&counter);
+
+    return (double)counter.QuadPart / (double)frequency.QuadPart;
+}

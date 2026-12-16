@@ -349,6 +349,7 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         return 0;
     }
 
+    double startTime = wall_time();
     while (t < t_final)
     {
         double dt = compute_lagrangian_dt_CFL(P,count,gamma);
@@ -381,9 +382,13 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         t += dt;
         stepCount++;
     }
-    printf("Physical particles = %d, Total particles = %d, "
-       "Timesteps = %d, Final time = %.15e\n",
-       count - 2 * ghostCount, count, stepCount, t);
+    double endTime = wall_time();
+    double runtime = endTime - startTime;
+
+    printf("Physical particles = %d, Total particles = %d, " "Timesteps = %d, Final time = %.15e\n",
+           count - 2 * ghostCount, count, stepCount, t);
+
+    printf("Runtime = %.9lf seconds\n", runtime);
 
     free(P_NEW);
 
