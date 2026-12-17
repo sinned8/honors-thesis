@@ -117,15 +117,15 @@ int main(int argc, char *argv[])
 
 
 
-    // double gamma = 1.4;
-    // int gridSize = 3200;
-    // //introduce ghost cells for WENO3 since out original indexing had 0 and gsize-1 as physical cells
-    // // that remained unchanged... instead cells 0,1 & N+2,N+3 are L and R ghost cells
-    // int totalSize = gridSize + 2 * NGHOST;
-    // double x_min_shu = -5;
-    // double x_max_shu = 5;
-    // double x_min_sod = 0;
-    // double x_max_sod = 1;
+    double gamma = 1.4;
+    int gridSize = 3200;
+    //introduce ghost cells for WENO3 since out original indexing had 0 and gsize-1 as physical cells
+    // that remained unchanged... instead cells 0,1 & N+2,N+3 are L and R ghost cells
+    int totalSize = gridSize + 2 * NGHOST;
+    double x_min_shu = -5;
+    double x_max_shu = 5;
+    double x_min_sod = 0;
+    double x_max_sod = 1;
 
 
     //***********************************************************|
@@ -457,51 +457,84 @@ int main(int argc, char *argv[])
     //**********************************************************|
     //          Particle testing    SHU OSHER                   |
     //**********************************************************|
-    // int particleCount = 3200;
-    // double t_final = 1.8;
+    int particleCount = 400;
+    double t_final = 1.8;
+
+    double dx = (x_max_shu - x_min_shu) / particleCount;
+
+    PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
+    PrimitiveStateVector W2 = {1.0, 0.0, 1.0};
+
+    ConservedStateVector UL = prim_to_conserved(W1, gamma);
+    ConservedStateVector UR = prim_to_conserved(W2, gamma);
+
+    //extra particles needed bc of the mvmt
+    //of the LHS of the domain
+    double displacement = W1.velocity * t_final;
+
+    int extraParticles = (int)ceil((displacement + 0.5) / dx);
+
+    double x_min_extended = x_min_shu - extraParticles * dx;
+
+    int physicalParticles = particleCount + extraParticles;
+
+    int totalSizeParticles =physicalParticles + 2 * NGHOST_PARTICLES;
+
+    ParticleStruct *particles =malloc(totalSizeParticles * sizeof(ParticleStruct));
+
+    if (particles == NULL)
+    {
+        return 1;
+    }
+
+    init_shu_osher_particles_1d(particles, UL, UR, physicalParticles,
+        x_min_extended, x_max_shu);
+
+    //for diagnosing shock prop issue
+    printf("-=BEFORE=-\n");
+    double radius = compute_search_radius(particles, totalSizeParticles);
+    for (int i = NGHOST_PARTICLES;
+         i < totalSizeParticles - NGHOST_PARTICLES; i++)
+    {
+        int start, end;
+
+        find_neighbor_bounds(particles, i, totalSizeParticles,
+                             radius, &start, &end);
+
+        double Si = compute_gradient_sum(particles, i, start, end);
+
+        printf("x = %.6lf, V = %.10lf, Si = %.10lf\n",
+                particles[i].pos, particles[i].volume, Si);
+    }
+
+    int success = update_lagrangian_particles(particles, totalSizeParticles, gamma,
+        t_final, NGHOST_PARTICLES);
+
+    //for diagnosing shock prop issue
+    printf("-=AFTER=-\n");
+    radius = compute_search_radius(particles, totalSizeParticles);
+    for (int i = NGHOST_PARTICLES;
+         i < totalSizeParticles - NGHOST_PARTICLES; i++)
+    {
+        int start, end;
+
+        find_neighbor_bounds(particles, i, totalSizeParticles,
+                             radius, &start, &end);
+
+        double Si = compute_gradient_sum(particles, i, start, end);
+
+        printf("x = %.6lf, V = %.10lf, Si = %.10lf\n",
+                particles[i].pos, particles[i].volume, Si);
+    }
+    if (!success)
+    {
+        free(particles);
+        return 1;
+    }
+
+    // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
     //
-    // double dx = (x_max_shu - x_min_shu) / particleCount;
-    //
-    // PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
-    // PrimitiveStateVector W2 = {1.0, 0.0, 1.0};
-    //
-    // ConservedStateVector UL = prim_to_conserved(W1, gamma);
-    // ConservedStateVector UR = prim_to_conserved(W2, gamma);
-    //
-    // //extra particles needed bc of the mvmt
-    // //of the LHS of the domain
-    // double displacement = W1.velocity * t_final;
-    //
-    // int extraParticles = (int)ceil((displacement + 0.5) / dx);
-    //
-    // double x_min_extended = x_min_shu - extraParticles * dx;
-    //
-    // int physicalParticles = particleCount + extraParticles;
-    //
-    // int totalSizeParticles =physicalParticles + 2 * NGHOST_PARTICLES;
-    //
-    // ParticleStruct *particles =malloc(totalSizeParticles * sizeof(ParticleStruct));
-    //
-    // if (particles == NULL)
-    // {
-    //     return 1;
-    // }
-    //
-    // init_shu_osher_particles_1d(particles, UL, UR, physicalParticles,
-    //     x_min_extended, x_max_shu);
-    //
-    // int success = update_lagrangian_particles(particles, totalSizeParticles, gamma,
-    //     t_final, NGHOST_PARTICLES);
-    //
-    // if (!success)
-    // {
-    //     free(particles);
-    //     return 1;
-    // }
-    //
-    // // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
-    // //
-    // // plot1d_csv_shu("outputs/shu_SPH_SymGrad_N3200.csv", particleCount, t_final);
-    //
-    // free(particles);
+    // plot1d_csv_shu("outputs/shu_SPH_SymGrad_N3200.csv", particleCount, t_final);
+
+    free(particles);
 }
