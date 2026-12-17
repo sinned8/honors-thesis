@@ -53,7 +53,8 @@ void init_shu_osher_particles_1d(ParticleStruct *P, ConservedStateVector UL, Con
         }
         else
         {
-            UR.rho = 1.0 + 0.2 * sin(5.0 * xi);
+            // UR.rho = 1.0 + 0.2 * sin(5.0 * xi);
+            UR.rho = 1.0;
             P[i].U = UR;
         }
     }
@@ -68,6 +69,7 @@ void initial_particle_system(ParticleStruct *U,int count,double x_min,double x_m
         U[i].volume= dx;
     }
 }
+
 double wendland_c4_1d(double xi, double xj, double h)
 {
     //normalized distance
@@ -102,6 +104,19 @@ double wendland_c4_deriv_1d(double xi, double xj, double h)
     double derivative = -21.0/(8.0*h*h)*(q*(2.0*q+1.0)*pow((1.0-q/2.0),4)* distance);
     return derivative;
 }
+
+//helper func for symmetric kernel gradient
+double symmetric_kernel_gradient(ParticleStruct *P, int i, int j)
+{
+    double h = 2.0 * P[i].volume;
+    double hj = 2.0 * P[j].volume;
+
+    double dWi = wendland_c4_deriv_1d(P[i].pos, P[j].pos, h);
+    double dWj = wendland_c4_deriv_1d(P[i].pos, P[j].pos, hj);
+
+    return 0.5 * (dWi + dWj);
+}
+
 
 double compute_volume_RHS(ParticleStruct *P ,int i, int start, int end)
 {
@@ -190,7 +205,7 @@ void reconstruct_particle_states(ParticleStruct *P, int i, int j, int count,doub
 }
 
 
-ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, double gamma, int start, int end)
+ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, double gamma, int start, int end,const double *B)
 {
     double ui = P[i].U.momentum / P[i].U.rho;
     double Vi = P[i].volume;
@@ -221,9 +236,11 @@ ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, 
 
             //part of the fix for bad shock propagation, taking the avg
             // of both kernels to try and fix...
-            double dWi = wendland_c4_deriv_1d(P[i].pos, P[j].pos, h);
-            double dWj = wendland_c4_deriv_1d(P[i].pos, P[j].pos, hj);
-            double dW = 0.5 * (dWi + dWj);
+            //note now uses helper func
+            double dW = symmetric_kernel_gradient(P, i, j);
+
+            //Wang et al. eqn. 25 kernel gradient correction
+            dW *= 0.5 * (B[i] + B[j]);
 
             ConservedStateVector UL, UR;
 
@@ -273,10 +290,18 @@ double compute_lagrangian_dt_CFL(ParticleStruct *P, int count, double gamma)
 }
 
 //just an initial tester func for 1 time step returns 1 if passed 0 for fail
-int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, double dt, double gamma,int ghostCount)
+int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, double dt, double gamma,int ghostCount, double *B)
 {
 
     double radius = compute_search_radius(P, count);
+
+    //calculating correction factors before evaluating RHS
+    int success = compute_kernel_correction_factors(P,count, ghostCount, radius, B);
+    if (!success)
+    {
+        return 0;
+    }
+
 
     for (int i = 0; i < count; i++)
     {
@@ -304,7 +329,7 @@ int lagrangian_euler_step(ParticleStruct *P, ParticleStruct *P_NEW,int count, do
 
         //both now use new ordered particle search
         double dVdt = compute_volume_RHS(P,i,start,end);
-        ConservedStateVector RHS = compute_conserved_RHS(P,i,count,gamma,start,end);
+        ConservedStateVector RHS = compute_conserved_RHS(P,i,count,gamma,start,end, B);
 
         P_NEW[i].pos = P[i].pos + dt * ui;
         P_NEW[i].volume = Vi + dt * dVdt;
@@ -343,9 +368,12 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
     int stepCount = 0;
 
     ParticleStruct *P_NEW = malloc(count * sizeof(ParticleStruct));
+    double *B = malloc(count * sizeof(double));
 
-    if (P_NEW == NULL)
+    if (P_NEW == NULL || B == NULL)
     {
+        free(P_NEW);
+        free(B);
         return 0;
     }
 
@@ -362,15 +390,17 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         {
             printf("Invalid timestep\n");
             free(P_NEW);
+            free(B);
             return 0;
         }
 
-        int success = lagrangian_euler_step(P,P_NEW,count,dt,gamma,ghostCount);
+        int success = lagrangian_euler_step(P, P_NEW, count, dt, gamma, ghostCount, B);
 
         if (!success)
         {
             printf("Invalid particle state at t = %lf\n", t);
             free(P_NEW);
+            free(B);
             return 0;
         }
         //copy updated particle states into P
@@ -391,6 +421,7 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
     printf("Runtime = %.9lf seconds\n", runtime);
 
     free(P_NEW);
+    free(B);
 
     return 1;
 }
@@ -483,4 +514,137 @@ void find_neighbor_bounds(ParticleStruct *P, int i, int count, double radius, in
 
     *start = left;
     *end = right + 1;
+}
+
+//for diagnosing the shock prop issue
+double compute_gradient_sum(ParticleStruct *P, int i, int start, int end)
+{
+    double gradientSum = 0.0;
+    double h = 2.0 * P[i].volume;
+
+    for (int j = start; j < end; j++)
+    {
+        if (i == j)
+        {
+            continue;
+        }
+
+        double hj = 2.0 * P[j].volume;
+        double distance = fabs(P[i].pos - P[j].pos);
+
+        if (distance < 2.0 * fmax(h, hj))
+        {
+            //now uses helper func
+            double dW = symmetric_kernel_gradient(P, i, j);
+            gradientSum += P[j].volume * dW;
+        }
+    }
+
+    return gradientSum;
+}
+
+double compute_kernel_moment(ParticleStruct *P, int i, int start, int end)
+{
+    double kernel_moment = 0.0;
+    double h = 2.0 * P[i].volume;
+
+    for (int j = start; j < end; j++)
+    {
+        if (i == j)
+        {
+            continue;
+        }
+
+        double hj = 2.0 * P[j].volume;
+        double distance = fabs(P[i].pos - P[j].pos);
+        double subtracted_pos = P[j].pos - P[i].pos;
+
+        if (distance < 2.0 * fmax(h, hj))
+        {
+            //now uses helper func
+            double dW = symmetric_kernel_gradient(P, i, j);
+            kernel_moment += subtracted_pos * P[j].volume * dW;
+        }
+    }
+
+    return kernel_moment;
+}
+
+//extending uniform boundary particle distribution to account for missing contributions
+//because of the additional difficulty near outer ghost particles because of the
+//truncated kernel support
+double compute_virtual_moment(ParticleStruct *P, int i, int edge, int direction)
+{
+    double virtual_moment = 0.0;
+
+    double Vi = P[i].volume;
+    double Vj = P[edge].volume;
+
+    double h = 2.0 * Vi;
+    double hj = 2.0 * Vj;
+
+    for (int k = 1; ; k++)
+    {
+        double xj = P[edge].pos + direction * k * Vj;
+        double distance = fabs(P[i].pos - xj);
+
+        if (distance >= 2.0 * fmax(h, hj))
+        {
+            break;
+        }
+
+        double dWi = wendland_c4_deriv_1d(P[i].pos, xj, h);
+        double dWj = wendland_c4_deriv_1d(P[i].pos, xj, hj);
+
+        double dW = 0.5 * (dWi + dWj);
+
+        virtual_moment += (xj - P[i].pos) * Vj * dW;
+    }
+    return virtual_moment;
+}
+
+int compute_kernel_correction_factors(ParticleStruct *P,int count, int ghostCount,
+    double radius, double *B)
+{
+    //makin sure particles are still ordered
+    if (!isfinite(radius) || radius <= 0.0)
+    {
+        return 0;
+    }
+
+    //need to loop through all particles including ghosts
+    for (int i = 0; i < count; i++)
+    {
+        int start, end;
+        find_neighbor_bounds(P, i, count, radius, &start, &end);
+
+        //calculating existing & virtual kernel moments
+        double Mi = compute_kernel_moment(P, i, start, end);
+
+        double Mleft = compute_virtual_moment(P, i, 0, -1);
+        double Mright = compute_virtual_moment(P, i, count - 1, 1);
+
+        double Mtotal = Mi + Mleft + Mright;
+
+        // physical particles need to have full kernel support
+        if (i >= ghostCount && i < count - ghostCount)
+        {
+            if (fabs(Mleft) + fabs(Mright) > 1e-12)
+            {
+                printf("Insufficient ghost coverage at i = %d\n", i);
+                return 0;
+            }
+        }
+
+        //avoiding invalid or near zero kernel moments
+        if (!isfinite(Mtotal) || Mtotal <= 1e-12)
+        {
+            printf("Invalid kernel moment at i = %d\n", i);
+            return 0;
+        }
+
+        //Wang et al. eqn. 24 in 1D
+        B[i] = 1.0 / Mtotal;
+    }
+    return 1;
 }
