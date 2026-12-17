@@ -53,8 +53,8 @@ void init_shu_osher_particles_1d(ParticleStruct *P, ConservedStateVector UL, Con
         }
         else
         {
-            // UR.rho = 1.0 + 0.2 * sin(5.0 * xi);
-            UR.rho = 1.0;
+            UR.rho = 1.0 + 0.2 * sin(5.0 * xi);
+            // UR.rho = 1.0;
             P[i].U = UR;
         }
     }
@@ -517,7 +517,7 @@ void find_neighbor_bounds(ParticleStruct *P, int i, int count, double radius, in
 }
 
 //for diagnosing the shock prop issue
-double compute_gradient_sum(ParticleStruct *P, int i, int start, int end)
+double compute_gradient_sum(ParticleStruct *P, int i, int start, int end, const double *B)
 {
     double gradientSum = 0.0;
     double h = 2.0 * P[i].volume;
@@ -536,6 +536,12 @@ double compute_gradient_sum(ParticleStruct *P, int i, int start, int end)
         {
             //now uses helper func
             double dW = symmetric_kernel_gradient(P, i, j);
+            //applying Wang correction if B is provided
+            if (B != NULL)
+            {
+                dW *= 0.5 * (B[i] + B[j]);
+            }
+
             gradientSum += P[j].volume * dW;
         }
     }

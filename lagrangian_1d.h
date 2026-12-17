@@ -45,7 +45,7 @@ double compute_search_radius(ParticleStruct *P, int count);
 
 void find_neighbor_bounds(ParticleStruct *P, int i, int count, double radius, int *start, int *end);
 
-double compute_gradient_sum(ParticleStruct *P, int i, int start, int end);
+double compute_gradient_sum(ParticleStruct *P, int i, int start, int end, const double *B);
 
 double compute_kernel_moment(ParticleStruct *P, int i, int start, int end);
 

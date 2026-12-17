@@ -411,13 +411,17 @@ int main(int argc, char *argv[])
     //          Particle testing    SOD                         |
     //**********************************************************|
 
-    // int particleCount = 3200;
+    // int particleCount = 400;
     //
     // int totalSizeParticles =
     //     particleCount + 2 * NGHOST_PARTICLES;
     //
     // PrimitiveStateVector W1 = {1.0, 0.0, 1.0};
     // PrimitiveStateVector W2 = {0.125, 0.0, 0.1};
+    //
+    // // //for uniform flow verification
+    // // PrimitiveStateVector W1 = {1.0, 0.7, 1.0};
+    // // PrimitiveStateVector W2 = {1.0, 0.7, 1.0};
     //
     // ConservedStateVector UL = prim_to_conserved(W1, gamma);
     // ConservedStateVector UR = prim_to_conserved(W2, gamma);
@@ -430,8 +434,16 @@ int main(int argc, char *argv[])
     //     return 1;
     // }
     //
-    // init_sod_particles_1d(
-    //     particles, UL, UR, particleCount, 0.0, 1.0);
+    // init_sod_particles_1d(particles, UL, UR, particleCount, 0.0, 1.0);
+    //
+    // double dx = 1.0 / particleCount;
+    //
+    // // //introducing uneven particle spacing for uniform flow test
+    // // for (int i = 2 * NGHOST_PARTICLES;
+    // //      i < totalSizeParticles - 2 * NGHOST_PARTICLES; i++)
+    // // {
+    // //     particles[i].pos += 0.2 * dx * sin((double)i);
+    // // }
     //
     // // printf("\nInitial conserved quantities:\n");
     // // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
@@ -490,24 +502,24 @@ int main(int argc, char *argv[])
     init_shu_osher_particles_1d(particles, UL, UR, physicalParticles,
         x_min_extended, x_max_shu);
 
-    //for diagnosing shock prop issue
-    printf("-=BEFORE=-\n");
-    double radius = compute_search_radius(particles, totalSizeParticles);
-    for (int i = 0; i < totalSizeParticles; i++)
-    {
-        int start, end;
-
-        find_neighbor_bounds(particles, i, totalSizeParticles,
-                             radius, &start, &end);
-
-        double Mi = compute_kernel_moment(particles, i, start, end);
-        double Mleft = compute_virtual_moment(particles, i, 0, -1);
-        double Mright = compute_virtual_moment(particles, i,totalSizeParticles - 1, 1);
-        double Mtotal = Mi + Mleft + Mright;
-
-        printf("i = %d, Mi = %.10lf, Mleft = %.10lf, " "Mright = %.10lf, Mtotal = %.10lf\n",
-               i, Mi, Mleft, Mright, Mtotal);
-    }
+    // //for diagnosing shock prop issue
+    // printf("-=BEFORE=-\n");
+    // double radius = compute_search_radius(particles, totalSizeParticles);
+    // for (int i = 0; i < totalSizeParticles; i++)
+    // {
+    //     int start, end;
+    //
+    //     find_neighbor_bounds(particles, i, totalSizeParticles,
+    //                          radius, &start, &end);
+    //
+    //     double Mi = compute_kernel_moment(particles, i, start, end);
+    //     double Mleft = compute_virtual_moment(particles, i, 0, -1);
+    //     double Mright = compute_virtual_moment(particles, i,totalSizeParticles - 1, 1);
+    //     double Mtotal = Mi + Mleft + Mright;
+    //
+    //     printf("i = %d, Mi = %.10lf, Mleft = %.10lf, " "Mright = %.10lf, Mtotal = %.10lf\n",
+    //            i, Mi, Mleft, Mright, Mtotal);
+    // }
 
     printf("\nInitial conserved quantities:\n");
     compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
@@ -518,27 +530,53 @@ int main(int argc, char *argv[])
     printf("\nFinal conserved quantities:\n");
     compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
 
-    //for diagnosing shock prop issue
-    printf("-=AFTER=-\n");
-    radius = compute_search_radius(particles, totalSizeParticles);
-    for (int i = NGHOST_PARTICLES;i < totalSizeParticles - NGHOST_PARTICLES; i++)
-    {
-        int start, end;
-
-        find_neighbor_bounds(particles, i, totalSizeParticles,
-                             radius, &start, &end);
-
-        double Mi = compute_kernel_moment(particles, i, start, end);
-        double Mleft = compute_virtual_moment(particles, i, 0, -1);
-        double Mright = compute_virtual_moment(particles, i,totalSizeParticles - 1, 1);
-        double Mtotal = Mi + Mleft + Mright;
-
-        printf("i = %d, Mi = %.10lf, Mleft = %.10lf, " "Mright = %.10lf, Mtotal = %.10lf\n",
-               i, Mi, Mleft, Mright, Mtotal);
-    }
+    // //for diagnosing shock prop issue
+    // printf("-=AFTER=-\n");
+    // radius = compute_search_radius(particles, totalSizeParticles);
+    //
+    // double *Bdiag = malloc(totalSizeParticles * sizeof(double));
+    //
+    // if (Bdiag == NULL)
+    // {
+    //     free(particles);
+    //     return 1;
+    // }
+    //
+    // int correctionSuccess = compute_kernel_correction_factors(particles,
+    //     totalSizeParticles, NGHOST_PARTICLES, radius, Bdiag);
+    //
+    // if (!correctionSuccess)
+    // {
+    //     free(Bdiag);
+    //     free(particles);
+    //     return 1;
+    // }
+    //
+    // for (int i = NGHOST_PARTICLES;i < totalSizeParticles - NGHOST_PARTICLES; i++)
+    // {
+    //     int start, end;
+    //
+    //     find_neighbor_bounds(particles, i, totalSizeParticles,
+    //                          radius, &start, &end);
+    //
+    //     double Mi = compute_kernel_moment(particles, i, start, end);
+    //     double Mleft = compute_virtual_moment(particles, i, 0, -1);
+    //     double Mright = compute_virtual_moment(particles, i,totalSizeParticles - 1, 1);
+    //     double Mtotal = Mi + Mleft + Mright;
+    //
+    //     printf("i = %d, Mi = %.10lf, Mleft = %.10lf, " "Mright = %.10lf, Mtotal = %.10lf\n",
+    //            i, Mi, Mleft, Mright, Mtotal);
+    //
+    //     double Si = compute_gradient_sum(particles, i, start, end, NULL);
+    //     double Si_corr = compute_gradient_sum(particles, i, start, end, Bdiag);
+    //
+    //     printf("x = %.6lf, Si = %.10lf, Si_corr = %.10lf\n",
+    //            particles[i].pos, Si, Si_corr);
+    // }
     if (!success)
     {
         free(particles);
+        // free(Bdiag);
         return 1;
     }
 
@@ -547,4 +585,5 @@ int main(int argc, char *argv[])
     // plot1d_csv_shu("outputs/shu_SPH_SymGrad_N3200.csv", particleCount, t_final);
 
     free(particles);
+    // free(Bdiag);
 }
