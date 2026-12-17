@@ -310,7 +310,7 @@ void compute_euler_fluxes_first_order(ConservedStateVector *U_CELL,PhysicalFluxV
 }
 
 // used for baseline comparison only OG implementation
-void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
+int update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
     int gridSize, double gamma, double t_final,double x_min, double x_max, bool periodic)
 {
     const double dx = (x_max - x_min) / gridSize;
@@ -320,9 +320,13 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
     int stepCount = 0;
 
     ConservedStateVector *U_CELL_OLD = malloc(totalSize * sizeof(ConservedStateVector));
-
     ConservedStateVector *U_CELL_NEW = malloc(totalSize * sizeof(ConservedStateVector));
-
+    if (U_CELL_OLD == NULL || U_CELL_NEW == NULL)
+    {
+        free(U_CELL_OLD);
+        free(U_CELL_NEW);
+        return 0;
+    }
 
     double startTime = wall_time();
 
@@ -343,7 +347,9 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
         if (!isfinite(dt) || dt <= 0.0 || t + dt <= t)
         {
             printf("Invalid timestep\n");
-            break;
+            free(U_CELL_OLD);
+            free(U_CELL_NEW);
+            return 0;
         }
         U_CELL_OLD = copy_1d_array(U_CELL,U_CELL_OLD,totalSize);
 
@@ -382,6 +388,7 @@ void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVect
 
     free(U_CELL_OLD);
     free(U_CELL_NEW);
+    return 1;
 }
 
 

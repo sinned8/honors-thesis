@@ -5,9 +5,18 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <inttypes.h>
+
 #define NGHOST_PARTICLES 4
 
-
+#ifdef COUNT_WORK
+static uint64_t rusanovFluxCount = 0;
+static uint64_t conservedCandidateCount = 0;
+static uint64_t volumeInteractionCount = 0;
+static uint64_t kernelMomentCount = 0;
+static uint64_t virtualMomentCount = 0;
+#endif
 
 //similar to euler set up for sod
 void init_sod_particles_1d(ParticleStruct *P, ConservedStateVector UL, ConservedStateVector UR,
@@ -142,6 +151,9 @@ double compute_volume_RHS(ParticleStruct *P ,int i, int start, int end)
             double dW = wendland_c4_deriv_1d(P[i].pos,P[j].pos,h);
 
             dVdt += (uj - ui) * dW * Vi * Vj;
+            #ifdef COUNT_WORK
+            volumeInteractionCount++;
+            #endif
         }
     }
     return dVdt;
@@ -222,6 +234,10 @@ ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, 
             continue;
         }
 
+        #ifdef COUNT_WORK
+        conservedCandidateCount++;
+        #endif
+
         double distance = fabs(P[i].pos - P[j].pos);
 
         //potential fix for SPH shock propagation error... gonna avg the
@@ -249,6 +265,10 @@ ConservedStateVector compute_conserved_RHS(ParticleStruct *P, int i, int count, 
 
             PhysicalFluxVector Gij = lagrangian_rusanov_flux(UL,UR,gamma,wij);
 
+            #ifdef COUNT_WORK
+            rusanovFluxCount++;
+            #endif
+
             //inside portion of first summation in Gao eqn. 8  'weight' is everything except Gij-Hi
             double weight = -2.0 * dW * Vi * Vj;
 
@@ -270,7 +290,7 @@ double compute_lagrangian_dt_CFL(ParticleStruct *P, int count, double gamma)
     double umin = P[0].U.momentum / P[0].U.rho;
     double umax = umin;
 
-    double cmax = 0.0;
+    double cmax = speed_sound(P[0].U, gamma);
 
     for (int i = 1; i < count; i++)
     {
@@ -377,6 +397,14 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
         return 0;
     }
 
+    #ifdef COUNT_WORK
+    rusanovFluxCount = 0;
+    conservedCandidateCount = 0;
+    volumeInteractionCount = 0;
+    kernelMomentCount = 0;
+    virtualMomentCount = 0;
+    #endif
+
     double startTime = wall_time();
     while (t < t_final)
     {
@@ -419,6 +447,14 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
            count - 2 * ghostCount, count, stepCount, t);
 
     printf("Runtime = %.9lf seconds\n", runtime);
+
+    #ifdef COUNT_WORK
+    printf("Rusanov flux evaluations = %" PRIu64 "\n",rusanovFluxCount);
+    printf("Conserved candidate count = %" PRIu64 "\n",conservedCandidateCount);
+    printf("Volume interaction count = %" PRIu64 "\n",volumeInteractionCount);
+    printf("Kernel moment count = %" PRIu64 "\n",kernelMomentCount);
+    printf("Virtual moment count = %" PRIu64 "\n",virtualMomentCount);
+    #endif
 
     free(P_NEW);
     free(B);
@@ -570,6 +606,10 @@ double compute_kernel_moment(ParticleStruct *P, int i, int start, int end)
             //now uses helper func
             double dW = symmetric_kernel_gradient(P, i, j);
             kernel_moment += subtracted_pos * P[j].volume * dW;
+
+            #ifdef COUNT_WORK
+            kernelMomentCount++;
+            #endif
         }
     }
 
@@ -598,6 +638,10 @@ double compute_virtual_moment(ParticleStruct *P, int i, int edge, int direction)
         {
             break;
         }
+
+        #ifdef COUNT_WORK
+        virtualMomentCount++;
+        #endif
 
         double dWi = wendland_c4_deriv_1d(P[i].pos, xj, h);
         double dWj = wendland_c4_deriv_1d(P[i].pos, xj, hj);

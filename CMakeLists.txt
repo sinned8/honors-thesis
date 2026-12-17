@@ -19,3 +19,8 @@ add_executable(Code
         weno3.h
         lagrangian_1d.c
         lagrangian_1d.h)
+option(COUNT_WORK "Enable computational work counters" OFF)
+
+if(COUNT_WORK)
+    target_compile_definitions(Code PRIVATE COUNT_WORK)
+endif()

@@ -25,7 +25,7 @@ void update_euler_grid(ConservedStateVector *U_CELL, PhysicalFluxVector *F_HAT_C
 void compute_euler_fluxes_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
     int gridSize, double gamma);
 
-void update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
+int update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVector *F_HAT_CELL,
     int gridSize, double gamma, double t_final,double x_min, double x_max, bool periodic);
 
 double compute_dt_CFL(ConservedStateVector *U_CELL,double dx, int gridSize,double gamma);
