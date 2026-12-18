@@ -39,7 +39,7 @@ fig, axes = plt.subplots(
 # axes[0].grid(alpha=0.25)
 # axes[0].legend(loc="upper right")
 
-axes[0].plot(x, rho, linewidth=1.2 , label="SPH + FWD Euler + Rusanov")
+axes[0].plot(x, rho, linewidth=1.2 , label="SPH + FWD Euler + Rusanov + WangCorr")
 # axes[0].plot(x, rho, linewidth=1.2 , label="First-Order FVM (Rusanov + FWD Euler)")
 axes[0].set_ylabel("Density")
 axes[0].grid(alpha=0.25)
@@ -58,6 +58,10 @@ axes[2].set_xlim(-5, 5)
 
 fig.suptitle(f"Shu–Osher Problem — N = {N}, t = {T_FINAL}")
 plt.tight_layout()
+
+plt.savefig(
+    root / "outputs"/"preliminary"/"lagrangian_first_order"/"shu_osher" / f"shu_SPH_WangCorr_N{N}",
+    dpi=300)
 plt.show()
 
 
@@ -75,7 +79,7 @@ plt.plot(
     x,
     rho,
     linewidth=1.3,
-    label="SPH + FWD Euler + Rusanov"
+    label="SPH + FWD Euler + Rusanov + WangCorr"
     # label="First-Order FVM (Rusanov + FWD Euler)"
 )
 
@@ -100,6 +104,10 @@ plt.grid(alpha=0.25)
 plt.legend()
 
 plt.tight_layout()
+
+plt.savefig(
+    root / "outputs"/"preliminary"/"lagrangian_first_order"/"shu_osher" / f"shu_SPH_WangCorr_density_N{N}",
+    dpi=300)
 plt.show()
 
 

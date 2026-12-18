@@ -35,20 +35,41 @@ def compute_error_norms(solution, x, t):
 
 if __name__ == "__main__":
 
-    csv_file = sys.argv[1]
-    solution = pd.read_csv(csv_file)
+    # csv_file = sys.argv[1]
+    # solution = pd.read_csv(csv_file)
 
     t = 0.2
 
-    # common spatial interval for all methods
-    x_eval = np.linspace(0.005, 0.995, 20000)
+    # # common spatial interval for all methods
+    # x_eval = np.linspace(0.005, 0.995, 20000)
+    #
+    # L1, L2, Linf = compute_error_norms(
+    #     solution, x_eval, t
+    # )
+    #
+    # print(f"\nFile = {Path(csv_file).name}")
+    # print(f"Data points = {len(solution)}")
+    # print(f"L1 = {L1:.8e}")
+    # print(f"L2 = {L2:.8e}")
+    # print(f"Linf = {Linf:.8e}")
+    resolutions = [200, 400, 800, 1600, 3200]
 
-    L1, L2, Linf = compute_error_norms(
-        solution, x_eval, t
-    )
+    root = Path(__file__).resolve().parent.parent
+    for N in resolutions:
 
-    print(f"\nFile = {Path(csv_file).name}")
-    print(f"Data points = {len(solution)}")
-    print(f"L1 = {L1:.8e}")
-    print(f"L2 = {L2:.8e}")
-    print(f"Linf = {Linf:.8e}")
+
+        solution = pd.read_csv(
+            root / "outputs" / f"sod_SPH_WangCorr_N{N}.csv"
+        )
+        # common spatial interval for all methods
+        x_eval = np.linspace(0.005, 0.995, 20000)
+
+        L1, L2, Linf = compute_error_norms(
+            solution, x_eval,t
+        )
+
+        print(f"\nFile = sod_SPH_WangCorr_N{N}.csv")
+        print(f"Data points = {len(solution)}")
+        print(f"L1 = {L1:.8e}")
+        print(f"L2 = {L2:.8e}")
+        print(f"Linf = {Linf:.8e}")

@@ -53,7 +53,7 @@ def run_benchmark(method, N):
     return physical, total, steps, runtime
 
 # x prevents accidental overwriting
-with open(root /  "outputs" /"shu_runtime_trials.csv", "x",newline="") as file:
+with open(root /  "outputs" /"shu_WangCorr_runtime_trials.csv", "x",newline="") as file:
 
     writer = csv.writer(file)
 

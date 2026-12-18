@@ -19,6 +19,7 @@ add_executable(Code
         weno3.h
         lagrangian_1d.c
         lagrangian_1d.h)
+target_link_libraries(Code PRIVATE psapi)
 option(COUNT_WORK "Enable computational work counters" OFF)
 
 if(COUNT_WORK)

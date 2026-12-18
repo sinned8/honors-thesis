@@ -6,7 +6,9 @@
 #include <math.h>
 #include <string.h>
 #include <limits.h>
-#include "io.h"
+#include <windows.h>
+#include <psapi.h>
+
 
 //shu benchmark driver for automation. literally just the shu osher problem
 // with automation for running FVM and SPH - 10runs & 1 warm up
@@ -88,7 +90,21 @@ int run_shu_benchmark(const char *method, int N)
     return 1;
 }
 
+void print_peak_memory(void)
+{
+    PROCESS_MEMORY_COUNTERS memory = {0};
 
+    memory.cb = sizeof(memory);
+
+    if (GetProcessMemoryInfo(GetCurrentProcess(),&memory, sizeof(memory)))
+    {
+        printf("Peak working set = %zu bytes\n",(size_t)memory.PeakWorkingSetSize);
+    }
+    else
+    {
+        printf("Failed to measure process memory\n");
+    }
+}
 
 int main(int argc, char *argv[])
 {
@@ -112,22 +128,29 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        return run_shu_benchmark(argv[1], (int)N);
+        int result = run_shu_benchmark(argv[1], (int)N);
+
+        if (result == 0)
+        {
+            print_peak_memory();
+        }
+
+        return result;
     }
 
 
 
 
 
-    // double gamma = 1.4;
-    // int gridSize = 3200;
-    // //introduce ghost cells for WENO3 since out original indexing had 0 and gsize-1 as physical cells
-    // // that remained unchanged... instead cells 0,1 & N+2,N+3 are L and R ghost cells
-    // int totalSize = gridSize + 2 * NGHOST;
-    // double x_min_shu = -5;
-    // double x_max_shu = 5;
-    // double x_min_sod = 0;
-    // double x_max_sod = 1;
+    double gamma = 1.4;
+    int gridSize = 200;
+    //introduce ghost cells for WENO3 since out original indexing had 0 and gsize-1 as physical cells
+    // that remained unchanged... instead cells 0,1 & N+2,N+3 are L and R ghost cells
+    int totalSize = gridSize + 2 * NGHOST;
+    double x_min_shu = -5;
+    double x_max_shu = 5;
+    double x_min_sod = 0;
+    double x_max_sod = 1;
 
 
     //***********************************************************|
@@ -160,40 +183,40 @@ int main(int argc, char *argv[])
     //          SHU OSHER TEST & ICs                            |
     //**********************************************************|
 
-    // bool firstOrder = true;
-    // double t_final = 1.8;
-    // double dx = (x_max_shu - x_min_shu) / gridSize;
-    //
-    // PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
-    // PrimitiveStateVector W2 = {1, 0, 1};
-    //
-    // ConservedStateVector U = prim_to_conserved(W1,gamma);
-    // ConservedStateVector U2 = prim_to_conserved(W2,gamma);
-    //
-    // ConservedStateVector *U_CELL =
-    //     malloc(totalSize * sizeof(ConservedStateVector));
-    //
-    // PhysicalFluxVector *F_HAT_CELL = malloc((totalSize - 1) * sizeof(PhysicalFluxVector));
-    //
-    // init_shu_osher_1d(U_CELL,U,U2,gridSize, x_min_shu,x_max_shu);
-    //
-    // if (firstOrder)
-    // {
-    //     update_euler_grid_first_order(U_CELL,F_HAT_CELL,gridSize,gamma,
-    //         t_final,x_min_shu,x_max_shu,false);
-    // }
-    // else
-    // {
-    //     update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,
-    //         t_final,x_min_shu,x_max_shu,false);
-    // }
-    //
-    // // write_state_to_csv(U_CELL + NGHOST,gridSize,gamma,t_final,dx,x_min_shu);
-    // // //
-    // // plot1d_csv_shu("outputs/output.csv",gridSize,t_final);
-    //
-    // free(U_CELL);
-    // free(F_HAT_CELL);
+    bool firstOrder = true;
+    double t_final = 1.8;
+    double dx = (x_max_shu - x_min_shu) / gridSize;
+
+    PrimitiveStateVector W1 = {3.857143, 2.629369, 10.33333};
+    PrimitiveStateVector W2 = {1, 0, 1};
+
+    ConservedStateVector U = prim_to_conserved(W1,gamma);
+    ConservedStateVector U2 = prim_to_conserved(W2,gamma);
+
+    ConservedStateVector *U_CELL =
+        malloc(totalSize * sizeof(ConservedStateVector));
+
+    PhysicalFluxVector *F_HAT_CELL = malloc((totalSize - 1) * sizeof(PhysicalFluxVector));
+
+    init_shu_osher_1d(U_CELL,U,U2,gridSize, x_min_shu,x_max_shu);
+
+    if (firstOrder)
+    {
+        update_euler_grid_first_order(U_CELL,F_HAT_CELL,gridSize,gamma,
+            t_final,x_min_shu,x_max_shu,false);
+    }
+    else
+    {
+        update_euler_grid(U_CELL,F_HAT_CELL,gridSize,gamma,
+            t_final,x_min_shu,x_max_shu,false);
+    }
+
+    // write_state_to_csv(U_CELL + NGHOST,gridSize,gamma,t_final,dx,x_min_shu);
+    // //
+    // plot1d_csv_shu("outputs/output.csv",gridSize,t_final);
+
+    free(U_CELL);
+    free(F_HAT_CELL);
 
     //**********************************************************************|
     //          Kadioglu,Sussman et al.                                     |
@@ -413,10 +436,9 @@ int main(int argc, char *argv[])
     //          Particle testing    SOD                         |
     //**********************************************************|
 
-    // int particleCount = 400;
+    // int particleCount = 3200;
     //
-    // int totalSizeParticles =
-    //     particleCount + 2 * NGHOST_PARTICLES;
+    // int totalSizeParticles = particleCount + 2 * NGHOST_PARTICLES;
     //
     // PrimitiveStateVector W1 = {1.0, 0.0, 1.0};
     // PrimitiveStateVector W2 = {0.125, 0.0, 0.1};
@@ -428,8 +450,7 @@ int main(int argc, char *argv[])
     // ConservedStateVector UL = prim_to_conserved(W1, gamma);
     // ConservedStateVector UR = prim_to_conserved(W2, gamma);
     //
-    // ParticleStruct *particles =
-    //     malloc(totalSizeParticles * sizeof(ParticleStruct));
+    // ParticleStruct *particles = malloc(totalSizeParticles * sizeof(ParticleStruct));
     //
     // if (particles == NULL)
     // {
@@ -438,7 +459,7 @@ int main(int argc, char *argv[])
     //
     // init_sod_particles_1d(particles, UL, UR, particleCount, 0.0, 1.0);
     //
-    // double dx = 1.0 / particleCount;
+    // // double dx = 1.0 / particleCount;
     //
     // // //introducing uneven particle spacing for uniform flow test
     // // for (int i = 2 * NGHOST_PARTICLES;
@@ -471,7 +492,7 @@ int main(int argc, char *argv[])
     //**********************************************************|
     //          Particle testing    SHU OSHER                   |
     //**********************************************************|
-    // int particleCount = 400;
+    // int particleCount = 200;
     // double t_final = 1.8;
     //
     // double dx = (x_max_shu - x_min_shu) / particleCount;
@@ -523,14 +544,14 @@ int main(int argc, char *argv[])
     // //            i, Mi, Mleft, Mright, Mtotal);
     // // }
     //
-    // printf("\nInitial conserved quantities:\n");
-    // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
+    // // printf("\nInitial conserved quantities:\n");
+    // // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
     //
     // int success = update_lagrangian_particles(particles, totalSizeParticles, gamma,
     //     t_final, NGHOST_PARTICLES);
     //
-    // printf("\nFinal conserved quantities:\n");
-    // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
+    // // printf("\nFinal conserved quantities:\n");
+    // // compute_particle_totals(particles, totalSizeParticles, NGHOST_PARTICLES);
     //
     // // //for diagnosing shock prop issue
     // // printf("-=AFTER=-\n");
@@ -582,9 +603,9 @@ int main(int argc, char *argv[])
     //     return 1;
     // }
     //
-    // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
-    // //
-    // // plot1d_csv_shu("outputs/shu_SPH_SymGrad_N3200.csv", particleCount, t_final);
+    // // write_particles_to_csv(particles, totalSizeParticles, gamma, NGHOST_PARTICLES);
+    // // //
+    // // plot1d_csv_shu("outputs/lagrangian_output.csv", particleCount, t_final);
     //
     // free(particles);
     // // free(Bdiag);

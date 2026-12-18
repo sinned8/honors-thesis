@@ -7,8 +7,8 @@ root = Path(__file__).resolve().parent.parent
 output = root / "outputs" / "benchmark_plots"
 output.mkdir(parents=True, exist_ok=True)
 
-runtime = pd.read_csv(root / "outputs" / "shu_runtime_summary.csv")
-errors = pd.read_csv(root / "outputs" / "preliminary" / "summary_results" /  "shu_baseline_errors.csv")
+runtime = pd.read_csv(root / "outputs" / "shu_WangCorr_runtime_summary.csv")
+errors = pd.read_csv(root / "outputs" / "preliminary" / "lagrangian_first_order" / "shu_osher" / "shu_wangcorr_errors.csv")
 
 # method names are lowercase in the runtime csv and uppercase in the error csv
 runtime["Method"] = runtime["Method"].str.upper()
@@ -122,7 +122,7 @@ ratio["RuntimeRatio"] = ratio["MeanRuntime_SPH"] / ratio["MeanRuntime_FVM"]
 plt.figure(figsize=(8, 5))
 plt.plot(ratio["N"], ratio["RuntimeRatio"], "o-", label="SPH / FVM")
 plt.ylim(bottom=0)
-plt.ylim(0, 425)
+plt.ylim(0, 650)
 finish_plot("Shu–Osher Runtime Ratio", "Nominal Resolution (N)",
             "SPH Runtime / FVM Runtime", "shu_runtime_ratio.png")
 

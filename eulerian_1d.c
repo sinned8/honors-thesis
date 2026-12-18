@@ -386,6 +386,13 @@ int update_euler_grid_first_order(ConservedStateVector *U_CELL,PhysicalFluxVecto
 
     printf("Runtime = %.9lf seconds\n", runtime);
 
+    //calculating peak solver heap memory
+    size_t cellMemory = 3 * totalSize * sizeof(ConservedStateVector);
+    size_t fluxMemory = (totalSize - 1) * sizeof(PhysicalFluxVector);
+    size_t totalMemory = cellMemory + fluxMemory;
+
+    printf("Solver heap memory = %zu bytes\n", totalMemory);
+
     free(U_CELL_OLD);
     free(U_CELL_NEW);
     return 1;

@@ -45,18 +45,40 @@ if __name__ == "__main__":
         root / "external" / "SHU_RHO_PROFILE_EXACT.mat"
     )
 
-    csv_file = sys.argv[1]
-    solution = pd.read_csv(csv_file)
 
-    # common spatial interval for all methods
-    x_eval = np.linspace(-4.95, 4.95, 20000)
+    # csv_file = sys.argv[1]
+    # solution = pd.read_csv(csv_file)
 
-    L1, L2, Linf = compute_error_norms(
-        solution, reference, x_eval, "Density"
-    )
+    # # common spatial interval for all methods
+    # x_eval = np.linspace(-4.95, 4.95, 20000)
+    #
+    # L1, L2, Linf = compute_error_norms(
+    #     solution, reference, x_eval, "Density"
+    # )
+    #
+    # print(f"\nFile = {Path(csv_file).name}")
+    # print(f"Data points = {len(solution)}")
+    # print(f"L1 = {L1:.8e}")
+    # print(f"L2 = {L2:.8e}")
+    # print(f"Linf = {Linf:.8e}")
 
-    print(f"\nFile = {Path(csv_file).name}")
-    print(f"Data points = {len(solution)}")
-    print(f"L1 = {L1:.8e}")
-    print(f"L2 = {L2:.8e}")
-    print(f"Linf = {Linf:.8e}")
+    resolutions = [200, 400, 800, 1600, 3200]
+
+    for N in resolutions:
+
+
+        solution = pd.read_csv(
+            root / "outputs" / f"shu_SPH_WangCorr_N{N}.csv"
+        )
+            # common spatial interval for all methods
+        x_eval = np.linspace(-4.95, 4.95, 20000)
+
+        L1, L2, Linf = compute_error_norms(
+            solution, reference, x_eval, "Density"
+        )
+
+        print(f"\nFile = shu_SPH_WangCorr_N{N}.csv")
+        print(f"Data points = {len(solution)}")
+        print(f"L1 = {L1:.8e}")
+        print(f"L2 = {L2:.8e}")
+        print(f"Linf = {Linf:.8e}")

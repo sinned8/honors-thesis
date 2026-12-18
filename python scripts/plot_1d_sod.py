@@ -37,7 +37,8 @@ fig, axes = plt.subplots(3, 1, figsize=(8, 9))
 axes[0].plot(x_exact, rho_exact, label="Exact")
 #axes[0].plot(x_num, rho_num, "o", markersize=2, label="FVM (WENO3 + SSP-RK2) ")
 # axes[0].plot(x_num, rho_num, "o", markersize=2, label="Lagrangian SPH (Rusanov + FWD Euler) ")
-axes[0].plot(x_num, rho_num, "o", markersize=2, label="First-Order FVM (Rusanov + FWD Euler)")
+axes[0].plot(x_num, rho_num, "o", markersize=2, label="Lagrangian SPH (Rusanov + FWD Euler + WangCorr) ")
+# axes[0].plot(x_num, rho_num, "o", markersize=2, label="First-Order FVM (Rusanov + FWD Euler)")
 axes[0].set_ylabel("Density")
 axes[0].legend(loc="lower left")
 
@@ -52,22 +53,23 @@ axes[0].legend(loc="lower left")
 # axes[0].indicate_inset_zoom(zoom, edgecolor="gray")
 
 # Velocity
-axes[1].plot(x_exact, u_exact, label="Exact")
+axes[1].plot(x_exact, u_exact)
 #axes[1].plot(x_num, u_num, "o", markersize=2, label="WENO3 + Rusanov + SSP-RK2")
 axes[1].plot(x_num, u_num, "o", markersize=2)
 axes[1].set_ylabel("Velocity")
-axes[1].legend()
+# axes[1].legend()
 
 # Pressure
-axes[2].plot(x_exact, p_exact, label="Exact")
+axes[2].plot(x_exact, p_exact)
 #axes[2].plot(x_num, p_num, "o", markersize=2, label="WENO3 + Rusanov + SSP-RK2")
 axes[2].plot(x_num, p_num, "o", markersize=2)
 axes[2].set_ylabel("Pressure")
 axes[2].set_xlabel("x")
-axes[2].legend()
+# axes[2].legend()
 
-#fig.suptitle(f"Sod Problem — Lagrangian SPH + Rusanov + Forward Euler, N = {N}, t = {t}")
-fig.suptitle(f"Sod Problem — First-Order FVM (Rusanov + FWD Euler), N = {N}, t = {t}")
+#fig.suptitle(f"Sod Problem — 1st Order SPH (Rusanov + FWD Euler), N = {N}, t = {t}")
+# fig.suptitle(f"Sod Problem — 1st Order FVM (Rusanov + FWD Euler), N = {N}, t = {t}")
+fig.suptitle(f"Sod Problem — 1st Order SPH (Rusanov + FWD Euler + WangCorr), N = {N}, t = {t}")
 
 
 plt.tight_layout()

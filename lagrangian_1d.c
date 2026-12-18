@@ -448,6 +448,13 @@ int update_lagrangian_particles(ParticleStruct *P, int count,double gamma, doubl
 
     printf("Runtime = %.9lf seconds\n", runtime);
 
+    //calculating peak solver heap memory
+    size_t particleMemory = 2 * count * sizeof(ParticleStruct);
+    size_t correctionMemory = count * sizeof(double);
+    size_t totalMemory = particleMemory + correctionMemory;
+
+    printf("Solver heap memory = %zu bytes\n", totalMemory);
+
     #ifdef COUNT_WORK
     printf("Rusanov flux evaluations = %" PRIu64 "\n",rusanovFluxCount);
     printf("Conserved candidate count = %" PRIu64 "\n",conservedCandidateCount);
@@ -481,10 +488,10 @@ void compute_particle_totals(ParticleStruct *P, int count, int ghostCount)
         volume += P[i].volume;
     }
 
-    printf("Total mass: %.10lf\n", mass);
-    printf("Total momentum: %.10lf\n", momentum);
-    printf("Total energy: %.10lf\n", energy);
-    printf("Total volume: %.10lf\n", volume);
+    // printf("Total mass: %.10lf\n", mass);
+    // printf("Total momentum: %.10lf\n", momentum);
+    // printf("Total energy: %.10lf\n", energy);
+    // printf("Total volume: %.10lf\n", volume);
 }
 
 //used for determining max search radius for new neighborhood search (ordered particle search)

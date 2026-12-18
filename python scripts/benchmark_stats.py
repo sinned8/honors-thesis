@@ -3,7 +3,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 
-df = pd.read_csv(root /  "outputs" /"shu_runtime_trials.csv")
+df = pd.read_csv(root /  "outputs" /"shu_WangCorr_runtime_trials.csv")
 
 summary = df.groupby(["Method", "N"]).agg(
     Trials=("Runtime", "count"),
@@ -25,6 +25,6 @@ summary["TimePerElementStep_ns"] = (summary["MeanRuntime"] /(summary["PhysicalEl
 print(summary.to_string(index=False))
 
 summary.to_csv(
-    root / "outputs" / "shu_runtime_summary.csv",
+    root / "outputs" / "shu_WangCorr_runtime_summary.csv",
     index=False
 )
